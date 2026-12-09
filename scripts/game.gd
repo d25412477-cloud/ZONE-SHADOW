@@ -251,7 +251,7 @@ func _fire_weapon() -> void:
 	query.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
-		var collider = hit.get("collider")
+		var collider: Object = hit.get("collider")
 		if collider is Node and collider.is_in_group("shootable"):
 			collider.visible = false
 			targets_hit += 1
@@ -1214,6 +1214,32 @@ func _toggle_flashlight() -> void:
 	flashlight.visible = not flashlight.visible
 	hint.text = "ФОНАРЬ ВКЛЮЧЁН" if flashlight.visible else "ФОНАРЬ ВЫКЛЮЧЕН"
 
+func _use_food_ration() -> void:
+	if food_rations <= 0:
+		hint.text = "СУХПАЙКОВ НЕТ"
+		return
+	if hunger >= 100.0:
+		hint.text = "ГОЛОД НЕ БЕСПОКОИТ"
+		return
+	food_rations -= 1
+	hunger = min(100.0, hunger + 35.0)
+	_update_inventory()
+	_update_status_ui()
+	hint.text = "СУХПАЙОК ИСПОЛЬЗОВАН"
+
+func _drink_water() -> void:
+	if water_bottles <= 0:
+		hint.text = "ВОДЫ НЕТ"
+		return
+	if thirst >= 100.0:
+		hint.text = "ЖАЖДА НЕ БЕСПОКОИТ"
+		return
+	water_bottles -= 1
+	thirst = min(100.0, thirst + 40.0)
+	_update_inventory()
+	_update_status_ui()
+	hint.text = "ВОДА ВЫПИТА"
+
 func _use_medkit() -> void:
 	if medkits <= 0:
 		hint.text = "АПТЕЧЕК НЕТ"
@@ -1443,7 +1469,7 @@ func _build_inventory_controls() -> void:
 	inventory_grid.add_theme_constant_override("v_separation", 8)
 	column.add_child(inventory_grid)
 	var callbacks: Array[Callable] = [_use_medkit, _use_food_ration, _drink_water, _show_bolts, _show_artifacts, _show_ammo]
-	for callback in callbacks:
+	for callback: Callable in callbacks:
 		var slot := Button.new()
 		slot.custom_minimum_size = Vector2(145, 48)
 		slot.pressed.connect(callback)
@@ -1614,7 +1640,6 @@ func _update_world_lighting() -> void:
 		return
 	var phase := (game_time_minutes / 1440.0) * TAU
 	var daylight := clamp(0.5 + 0.5 * sin(phase - PI * 0.5), 0.08, 1.0)
-	var dusk := 1.0 - abs(daylight - 0.5) * 2.0
 	sun_light.rotation_degrees.x = -12.0 - daylight * 48.0
 	sun_light.light_energy = 0.08 + daylight * 0.72
 	sun_light.light_color = Color(0.55, 0.62, 0.72).lerp(Color(0.95, 0.82, 0.62), daylight)
