@@ -53,7 +53,7 @@ jobs:
           mkdir -p "$HOME/.config/godot"
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -71,7 +71,7 @@ jobs:
           echo "=== Godot export templates ==="
           ls -la "$HOME/.local/share/godot/export_templates/4.4.1.stable" || true
           echo "=== Godot editor settings ==="
-          cat "$HOME/.config/godot/editor_settings-4.tres"
+          cat "$HOME/.config/godot/editor_settings-4.4.tres"
           mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/ZONE-SHADOW.apk
 
