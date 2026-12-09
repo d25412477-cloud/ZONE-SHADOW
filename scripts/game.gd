@@ -39,6 +39,7 @@ var quest_label: Label
 var status_label: Label
 var detector_label: Label
 var weather_label: Label
+var objective_label: Label
 var rain_particles: GPUParticles3D
 var weather_mode := 0
 var health := 100.0
@@ -529,6 +530,18 @@ func _build_hud() -> void:
 	weather_label.text = "ПОГОДА: ЯСНО"
 	layer.add_child(weather_label)
 
+	objective_label = Label.new()
+	objective_label.anchor_left = 0.5
+	objective_label.anchor_right = 0.5
+	objective_label.offset_left = -190
+	objective_label.offset_right = 190
+	objective_label.offset_top = 18
+	objective_label.offset_bottom = 48
+	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective_label.add_theme_font_size_override("font_size", 17)
+	objective_label.add_theme_color_override("font_color", Color(0.92, 0.83, 0.58))
+	layer.add_child(objective_label)
+
 	var crosshair := Label.new()
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_top = 0.5
@@ -851,6 +864,39 @@ func _buy_medkit() -> void:
 	_update_inventory()
 	trader_text.text = "ТОРГОВЕЦ: Сделка состоялась. Береги себя.\\n\\nБолтов: %d\\nАптечек: %d" % [bolts, medkits]
 
+func _update_objective_compass() -> void:
+	if objective_label == null or player == null:
+		return
+	var target_position := Vector3.ZERO
+	var target_name := ""
+	if mission_complete:
+		objective_label.text = "ЦЕЛЬ: МИССИЯ ВЫПОЛНЕНА"
+		return
+	if artifact_count >= 3:
+		target_position = extraction_node.global_position
+		target_name = "ЭВАКУАЦИЯ"
+	else:
+		var nearest_distance := INF
+		for artifact in artifact_nodes:
+			if is_instance_valid(artifact) and artifact.visible:
+				var distance := player.global_position.distance_to(artifact.global_position)
+				if distance < nearest_distance:
+					nearest_distance = distance
+					target_position = artifact.global_position
+		if nearest_distance < INF:
+			target_name = "АРТЕФАКТ"
+	if target_name == "":
+		objective_label.text = "ЦЕЛЬ: ИЩИТЕ АРТЕФАКТЫ"
+		return
+	var offset := target_position - player.global_position
+	var distance_to_target := offset.length()
+	var local_direction := player.global_transform.basis.inverse() * offset
+	var angle := atan2(local_direction.x, -local_direction.z)
+	var sector := int(round(angle / (PI / 4.0)))
+	var arrows := ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"]
+	var arrow_index := (sector + 8) % 8
+	objective_label.text = "%s  %s  %.0f м" % [target_name, arrows[arrow_index], distance_to_target]
+
 func _toggle_detector() -> void:
 	detector_enabled = not detector_enabled
 	hint.text = "ДЕТЕКТОР ВКЛЮЧЁН" if detector_enabled else "ДЕТЕКТОР ВЫКЛЮЧЕН"
@@ -1103,6 +1149,7 @@ func _physics_process(delta: float) -> void:
 	mobile_jump = false
 	player.move_and_slide()
 	_update_detector_ui()
+	_update_objective_compass()
 	var in_hazard := false
 	for artifact in artifact_nodes:
 		if is_instance_valid(artifact) and artifact.visible and player.global_position.distance_to(artifact.global_position) < 2.2:
