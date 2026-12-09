@@ -273,6 +273,7 @@ func _build_player() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 0.58, 0)
 	camera.fov = 78
+	camera.current = true
 	player.add_child(camera)
 	flashlight = SpotLight3D.new()
 	flashlight.name = "Flashlight"
@@ -820,3 +821,9 @@ func _rotate_view(delta_pos: Vector2) -> void:
 	pitch = clamp(pitch - delta_pos.y * LOOK_SENSITIVITY, -1.25, 1.25)
 	player.rotation.y = yaw
 	camera.rotation.x = pitch
+
+
+func _update_status_ui() -> void:
+	if status_label == null:
+		return
+	status_label.text = "ЗДОРОВЬЕ: %d%%   ВЫНОСЛИВОСТЬ: %d%%" % [int(health), int(stamina)]
