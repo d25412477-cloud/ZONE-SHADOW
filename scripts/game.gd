@@ -33,6 +33,8 @@ var flashlight: SpotLight3D
 var detector_enabled := false
 var artifact_count := 0
 var inventory_text: Label
+var inventory_grid: GridContainer
+var equipment_label: Label
 var extraction_node: Node3D
 var mission_complete := false
 var quest_label: Label
@@ -656,7 +658,8 @@ func _build_hud() -> void:
 	_make_hud_button(layer, "ДЕТЕКТОР", 1.0, 1.0, -145, -315, -25, -275, _toggle_detector)
 
 	pda_panel = _make_info_panel(layer, "КПК  /  КАРТА ЗОНЫ", "СВАЛКА\n\nТекущее положение: окраина деревни\n\nЗадание: найти артефакты и изучить аномалии.\nОпасность: неизвестна.")
-	inventory_panel = _make_info_panel(layer, "РЮКЗАК", "СНАРЯЖЕНИЕ\n\nПистолет: нет\nПатроны: 0\nАптечки: 1\nБолты: 5\n\nВес: 4.2 / 30 кг")
+	inventory_panel = _make_info_panel(layer, "РЮКЗАК", "СНАРЯЖЕНИЕ")
+	_build_inventory_controls()
 	pause_panel = _make_info_panel(layer, "ПАУЗА", "ИГРА ПРИОСТАНОВЛЕНА\n\nНажмите «ПРОДОЛЖИТЬ», чтобы вернуться в Зону.")
 	pda_panel.visible = false
 	inventory_panel.visible = false
@@ -1206,9 +1209,71 @@ func _update_quest_ui() -> void:
 		else:
 			pda_text.text = "СВАЛКА\n\nНайдено артефактов: %d / 3\n\nЗадание: исследовать деревню и найти артефакты." % artifact_count
 
+func _build_inventory_controls() -> void:
+	var column := inventory_panel.get_child(0) as VBoxContainer
+	inventory_text = column.get_child(1) as Label
+	inventory_text.text = "СНАРЯЖЕНИЕ И ПРИПАСЫ"
+	equipment_label = Label.new()
+	equipment_label.text = "ЭКИПИРОВКА"
+	equipment_label.add_theme_font_size_override("font_size", 16)
+	equipment_label.add_theme_color_override("font_color", Color(0.86, 0.72, 0.39))
+	column.add_child(equipment_label)
+	var flashlight_button := Button.new()
+	flashlight_button.text = "ЭКИПИРОВАТЬ ФОНАРЬ"
+	flashlight_button.pressed.connect(_equip_flashlight)
+	column.add_child(flashlight_button)
+	var detector_button := Button.new()
+	detector_button.text = "ЭКИПИРОВАТЬ ДЕТЕКТОР"
+	detector_button.pressed.connect(_equip_detector)
+	column.add_child(detector_button)
+	inventory_grid = GridContainer.new()
+	inventory_grid.columns = 2
+	inventory_grid.add_theme_constant_override("h_separation", 8)
+	inventory_grid.add_theme_constant_override("v_separation", 8)
+	column.add_child(inventory_grid)
+	var callbacks: Array[Callable] = [_use_medkit, _use_food_ration, _drink_water, _show_bolts, _show_artifacts, _show_ammo]
+	for callback in callbacks:
+		var slot := Button.new()
+		slot.custom_minimum_size = Vector2(145, 48)
+		slot.pressed.connect(callback)
+		inventory_grid.add_child(slot)
+	_update_inventory()
+
+func _equip_flashlight() -> void:
+	if flashlight != null:
+		flashlight.visible = true
+	detector_enabled = false
+	_update_detector_ui()
+	equipment_label.text = "ЭКИПИРОВКА: ФОНАРЬ"
+	hint.text = "ФОНАРЬ ЭКИПИРОВАН"
+
+func _equip_detector() -> void:
+	detector_enabled = true
+	if flashlight != null:
+		flashlight.visible = false
+	_update_detector_ui()
+	equipment_label.text = "ЭКИПИРОВКА: ДЕТЕКТОР"
+	hint.text = "ДЕТЕКТОР ЭКИПИРОВАН"
+
+func _show_bolts() -> void:
+	hint.text = "БОЛТЫ: %d" % bolts
+
+func _show_artifacts() -> void:
+	hint.text = "АРТЕФАКТЫ: %d" % artifact_count
+
+func _show_ammo() -> void:
+	hint.text = "ПАТРОНЫ: ОРУЖИЕ ПОКА НЕ НАЙДЕНО"
+
 func _update_inventory() -> void:
 	if inventory_text != null:
-		inventory_text.text = "РЮКЗАК / СНАРЯЖЕНИЕ\n\nАртефакты: %d\nДетектор: исправен\nАптечки: %d\nБолты: %d\nСухпайки: %d\nБутылки воды: %d\n\nПатроны: пока нет оружия" % [artifact_count, medkits, bolts, food_rations, water_bottles]
+		inventory_text.text = "АРТЕФАКТЫ: %d\nБОЛТЫ: %d\n\nПРИПАСЫ В РЮКЗАКЕ" % [artifact_count, bolts]
+	if inventory_grid != null and inventory_grid.get_child_count() == 6:
+		inventory_grid.get_child(0).text = "АПТЕЧКИ: %d" % medkits
+		inventory_grid.get_child(1).text = "СУХПАЙКИ: %d" % food_rations
+		inventory_grid.get_child(2).text = "ВОДА: %d" % water_bottles
+		inventory_grid.get_child(3).text = "БОЛТЫ: %d" % bolts
+		inventory_grid.get_child(4).text = "АРТЕФАКТЫ: %d" % artifact_count
+		inventory_grid.get_child(5).text = "ПАТРОНЫ: 0"
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
