@@ -441,7 +441,7 @@ func _interact() -> void:
 
 func _update_inventory() -> void:
 	if inventory_text != null:
-		inventory_text.text = "СНАРЯЖЕНИЕ\\n\\nАртефакты: %d\\nПистолет: нет\\nПатроны: 0\\nАптечки: 1\\nБолты: 5\\n\\nВес: 4.2 / 30 кг" % artifact_count
+		inventory_text.text = "СНАРЯЖЕНИЕ\n\nАртефакты: %d\nПистолет: нет\nПатроны: 0\nАптечки: 1\nБолты: 5\n\nВес: 4.2 / 30 кг" % artifact_count
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
