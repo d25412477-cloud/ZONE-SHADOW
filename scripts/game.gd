@@ -38,6 +38,9 @@ var mission_complete := false
 var quest_label: Label
 var status_label: Label
 var detector_label: Label
+var weather_label: Label
+var rain_particles: GPUParticles3D
+var weather_mode := 0
 var health := 100.0
 var stamina := 100.0
 var medkits := 1
@@ -410,6 +413,58 @@ func _build_player() -> void:
 	flashlight.position = Vector3(0.12, -0.12, -0.18)
 	camera.add_child(flashlight)
 	add_child(player)
+	_build_weather_effects()
+
+func _build_weather_effects() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "RainParticles"
+	rain_particles.amount = 90
+	rain_particles.lifetime = 1.5
+	rain_particles.emitting = false
+	rain_particles.local_coords = true
+	rain_particles.position = Vector3(0, 6, 0)
+	rain_particles.visibility_aabb = AABB(Vector3(-14, -10, -14), Vector3(28, 22, 28))
+	var particle_material := ParticleProcessMaterial.new()
+	particle_material.direction = Vector3(0, -1, 0)
+	particle_material.spread = 5.0
+	particle_material.initial_velocity_min = 12.0
+	particle_material.initial_velocity_max = 16.0
+	particle_material.gravity = Vector3(0, -9.8, 0)
+	particle_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	particle_material.emission_box_extents = Vector3(12, 4, 12)
+	rain_particles.process_material = particle_material
+	var drop_mesh := QuadMesh.new()
+	drop_mesh.size = Vector2(0.025, 0.32)
+	var drop_material := StandardMaterial3D.new()
+	drop_material.albedo_color = Color(0.58, 0.68, 0.72, 0.52)
+	drop_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop_mesh.material = drop_material
+	rain_particles.draw_pass_1 = drop_mesh
+	camera.add_child(rain_particles)
+
+func _cycle_weather() -> void:
+	weather_mode = (weather_mode + 1) % 3
+	var env := world_environment.environment
+	match weather_mode:
+		0:
+			env.fog_density = 0.009
+			rain_particles.emitting = false
+			weather_label.text = "ПОГОДА: ЯСНО"
+			weather_label.add_theme_color_override("font_color", Color(0.72, 0.79, 0.75))
+			hint.text = "ПОГОДА: ЯСНО"
+		1:
+			env.fog_density = 0.022
+			rain_particles.emitting = false
+			weather_label.text = "ПОГОДА: ГУСТОЙ ТУМАН"
+			weather_label.add_theme_color_override("font_color", Color(0.72, 0.78, 0.82))
+			hint.text = "В ЗОНУ ОПУСТИЛСЯ ТУМАН"
+		2:
+			env.fog_density = 0.014
+			rain_particles.emitting = true
+			weather_label.text = "ПОГОДА: ДОЖДЬ"
+			weather_label.add_theme_color_override("font_color", Color(0.55, 0.72, 0.86))
+			hint.text = "НАЧАЛСЯ ДОЖДЬ"
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -467,6 +522,13 @@ func _build_hud() -> void:
 	_update_detector_ui()
 	_update_quest_ui()
 
+	weather_label = Label.new()
+	weather_label.position = Vector2(22, 87)
+	weather_label.add_theme_font_size_override("font_size", 15)
+	weather_label.add_theme_color_override("font_color", Color(0.72, 0.79, 0.75))
+	weather_label.text = "ПОГОДА: ЯСНО"
+	layer.add_child(weather_label)
+
 	var crosshair := Label.new()
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_top = 0.5
@@ -500,7 +562,7 @@ func _build_hud() -> void:
 	_make_hud_button(layer, "Ⅱ", 1.0, 0.0, -66, 18, -18, 66, _toggle_pause)
 	_make_hud_button(layer, "БЕГ", 1.0, 1.0, -250, -255, -150, -215, _toggle_sprint)
 	_make_hud_button(layer, "АПТЕЧКА", 1.0, 1.0, -145, -255, -25, -215, _use_medkit)
-	_make_hud_button(layer, "ДЕТЕКТОР", 0.0, 1.0, 22, -105, 122, -65, _toggle_detector)
+	_make_hud_button(layer, "ПОГОДА", 0.0, 1.0, 22, -220, 122, -180, _cycle_weather)
 	_make_hud_button(layer, "ФОНАРЬ", 1.0, 1.0, -250, -315, -150, -275, _toggle_flashlight)
 	_make_hud_button(layer, "ДЕТЕКТОР", 1.0, 1.0, -145, -315, -25, -275, _toggle_detector)
 
