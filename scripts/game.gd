@@ -84,8 +84,15 @@ const SAVE_PATH := "user://zone_survival_save.cfg"
 func _ready() -> void:
 	_build_world()
 	_build_player()
+	if camera != null:
+		camera.make_current()
 	_build_hud()
 	_show_main_menu()
+	if camera == null or not camera.is_inside_tree() or not camera.is_current():
+		push_error("ZONE BOOT: active camera was not initialized")
+		return
+	$StartupFallback.visible = false
+	print("ZONE BOOT OK: world, camera and HUD initialized")
 
 func _build_world() -> void:
 	world_environment = WorldEnvironment.new()
