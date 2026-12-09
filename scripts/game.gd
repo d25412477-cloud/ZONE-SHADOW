@@ -1,0 +1,230 @@
+extends Node3D
+
+const PLAYER_SPEED := 5.0
+const LOOK_SENSITIVITY := 0.004
+var player: CharacterBody3D
+var camera: Camera3D
+var hud: Label
+var hint: Label
+var move_touch := -1
+var look_touch := -1
+var move_origin := Vector2.ZERO
+var move_vector := Vector2.ZERO
+var look_last := Vector2.ZERO
+var yaw := 0.0
+var pitch := 0.0
+var mobile_jump := false
+
+func _ready() -> void:
+	_build_world()
+	_build_player()
+	_build_hud()
+
+func _build_world() -> void:
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.10, 0.16, 0.18)
+	sky_mat.sky_horizon_color = Color(0.48, 0.49, 0.43)
+	sky_mat.ground_bottom_color = Color(0.12, 0.13, 0.11)
+	sky_mat.ground_horizon_color = Color(0.40, 0.40, 0.34)
+	env.sky.sky_material = sky_mat
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.48, 0.49, 0.43)
+	env.ambient_light_energy = 0.65
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.55, 0.57, 0.51)
+	env.fog_density = 0.009
+	world_env.environment = env
+	add_child(world_env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_color = Color(0.78, 0.75, 0.62)
+	sun.light_energy = 0.65
+	add_child(sun)
+
+	_make_box("Ground", Vector3(0, -0.55, 0), Vector3(180, 1, 180), Color(0.20, 0.22, 0.17))
+	_make_box("Road", Vector3(0, -0.02, 0), Vector3(8, 0.08, 150), Color(0.25, 0.25, 0.21))
+	_make_box("RoadMark", Vector3(0, 0.03, 0), Vector3(0.12, 0.02, 150), Color(0.52, 0.48, 0.35))
+	for i in range(22):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var z := -65.0 + float(i) * 6.0
+		_make_tree(Vector3(side * (12.0 + float(i % 4) * 3.0), 0, z), 1.0 + float(i % 3) * 0.18)
+	_make_house(Vector3(-15, 0, -16), Vector3(10, 5, 9))
+	_make_house(Vector3(17, 0, -36), Vector3(12, 6, 10))
+	_make_house(Vector3(-19, 0, 22), Vector3(9, 4, 8))
+	_make_house(Vector3(23, 0, 43), Vector3(11, 5, 9))
+	_make_anomaly(Vector3(5, 0.1, -23))
+	_make_anomaly(Vector3(-7, 0.1, 34))
+
+func _material(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 1.0
+	return mat
+
+func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.position = pos
+	var mesh := MeshInstance3D.new()
+	var shape_mesh := BoxMesh.new()
+	shape_mesh.size = size
+	mesh.mesh = shape_mesh
+	mesh.material_override = _material(color)
+	body.add_child(mesh)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+func _make_tree(pos: Vector3, scale_factor: float) -> void:
+	var trunk := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.16 * scale_factor
+	cylinder.bottom_radius = 0.28 * scale_factor
+	cylinder.height = 3.0 * scale_factor
+	trunk.mesh = cylinder
+	trunk.position = pos + Vector3(0, 1.5 * scale_factor, 0)
+	trunk.material_override = _material(Color(0.22, 0.18, 0.13))
+	add_child(trunk)
+	var crown := MeshInstance3D.new()
+	var cone := SphereMesh.new()
+	cone.radius = 1.55 * scale_factor
+	cone.height = 3.8 * scale_factor
+	crown.mesh = cone
+	crown.position = pos + Vector3(0, 3.7 * scale_factor, 0)
+	crown.material_override = _material(Color(0.16, 0.22, 0.17))
+	add_child(crown)
+
+func _make_house(pos: Vector3, size: Vector3) -> void:
+	_make_box("AbandonedBuilding", pos + Vector3(0, size.y * 0.5, 0), size, Color(0.31, 0.30, 0.25))
+	_make_box("DarkDoorway", pos + Vector3(0, 1.1, size.z * 0.5 + 0.06), Vector3(1.3, 2.2, 0.12), Color(0.09, 0.10, 0.09))
+	for x in [-size.x * 0.28, size.x * 0.28]:
+		_make_box("BrokenWindow", pos + Vector3(x, size.y * 0.65, size.z * 0.5 + 0.07), Vector3(1.5, 1.2, 0.12), Color(0.10, 0.15, 0.15))
+
+func _make_anomaly(pos: Vector3) -> void:
+	var orb := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.65
+	sphere.height = 1.3
+	orb.mesh = sphere
+	orb.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.30, 0.75, 0.65, 0.45)
+	mat.emission_enabled = true
+	mat.emission = Color(0.12, 0.55, 0.44)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	orb.material_override = mat
+	add_child(orb)
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	player.position = Vector3(0, 1.2, 12)
+	var capsule := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.38
+	shape.height = 1.8
+	capsule.shape = shape
+	player.add_child(capsule)
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 0.58, 0)
+	camera.fov = 78
+	player.add_child(camera)
+	add_child(player)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Label.new()
+	hud.position = Vector2(22, 18)
+	hud.add_theme_font_size_override("font_size", 22)
+	hud.add_theme_color_override("font_color", Color(0.82, 0.88, 0.79))
+	hud.text = "ZONE: SHADOW   |   DAY 01   08:14"
+	layer.add_child(hud)
+	hint = Label.new()
+	hint.anchor_left = 0.5
+	hint.anchor_top = 1.0
+	hint.anchor_right = 0.5
+	hint.anchor_bottom = 1.0
+	hint.offset_left = -230
+	hint.offset_top = -54
+	hint.offset_right = 230
+	hint.offset_bottom = -20
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Color(0.85, 0.84, 0.72))
+	hint.text = "THE OUTSKIRTS  •  Explore the abandoned village"
+	layer.add_child(hint)
+	var crosshair := Label.new()
+	crosshair.anchor_left = 0.5
+	crosshair.anchor_top = 0.5
+	crosshair.anchor_right = 0.5
+	crosshair.anchor_bottom = 0.5
+	crosshair.offset_left = -8
+	crosshair.offset_top = -14
+	crosshair.offset_right = 8
+	crosshair.offset_bottom = 14
+	crosshair.text = "+"
+	crosshair.add_theme_font_size_override("font_size", 22)
+	crosshair.add_theme_color_override("font_color", Color(0.85, 0.9, 0.8, 0.7))
+	layer.add_child(crosshair)
+
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	var input_vec := move_vector
+	if not OS.has_feature("mobile"):
+		input_vec = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := (player.transform.basis * Vector3(input_vec.x, 0, input_vec.y)).normalized()
+	if direction:
+		player.velocity.x = direction.x * PLAYER_SPEED
+		player.velocity.z = direction.z * PLAYER_SPEED
+	else:
+		player.velocity.x = move_toward(player.velocity.x, 0, PLAYER_SPEED)
+		player.velocity.z = move_toward(player.velocity.z, 0, PLAYER_SPEED)
+	if not player.is_on_floor():
+		player.velocity.y -= 9.8 * delta
+	elif Input.is_action_just_pressed("jump") or mobile_jump:
+		player.velocity.y = 4.5
+	mobile_jump = false
+	player.move_and_slide()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < get_viewport().size.x * 0.42 and move_touch == -1:
+				move_touch = event.index
+				move_origin = event.position
+				move_vector = Vector2.ZERO
+			elif look_touch == -1:
+				look_touch = event.index
+				look_last = event.position
+		else:
+			if event.index == move_touch:
+				move_touch = -1
+				move_vector = Vector2.ZERO
+			if event.index == look_touch:
+				look_touch = -1
+	elif event is InputEventScreenDrag:
+		if event.index == move_touch:
+			move_vector = ((event.position - move_origin) / 75.0).limit_length(1.0)
+		elif event.index == look_touch:
+			_rotate_view(event.position - look_last)
+			look_last = event.position
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_rotate_view(event.relative)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _rotate_view(delta_pos: Vector2) -> void:
+	yaw -= delta_pos.x * LOOK_SENSITIVITY
+	pitch = clamp(pitch - delta_pos.y * LOOK_SENSITIVITY, -1.25, 1.25)
+	player.rotation.y = yaw
+	camera.rotation.x = pitch
