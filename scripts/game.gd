@@ -4,6 +4,11 @@ const PLAYER_SPEED := 5.0
 const SPRINT_SPEED := 7.2
 const LOOK_SENSITIVITY := 0.004
 var player: CharacterBody3D
+var world_environment: WorldEnvironment
+var sky_material: ProceduralSkyMaterial
+var sun_light: DirectionalLight3D
+var game_time_minutes := 494.0
+var world_clock_accumulator := 0.0
 var camera: Camera3D
 var hud: Label
 var hint: Label
@@ -50,30 +55,31 @@ func _ready() -> void:
 	_show_main_menu()
 
 func _build_world() -> void:
-	var world_env := WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.10, 0.16, 0.18)
-	sky_mat.sky_horizon_color = Color(0.48, 0.49, 0.43)
-	sky_mat.ground_bottom_color = Color(0.12, 0.13, 0.11)
-	sky_mat.ground_horizon_color = Color(0.40, 0.40, 0.34)
-	env.sky.sky_material = sky_mat
+	sky_material = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.10, 0.16, 0.18)
+	sky_material.sky_horizon_color = Color(0.48, 0.49, 0.43)
+	sky_material.ground_bottom_color = Color(0.12, 0.13, 0.11)
+	sky_material.ground_horizon_color = Color(0.40, 0.40, 0.34)
+	env.sky.sky_material = sky_material
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.48, 0.49, 0.43)
 	env.ambient_light_energy = 0.65
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.55, 0.57, 0.51)
 	env.fog_density = 0.009
-	world_env.environment = env
-	add_child(world_env)
+	world_environment.environment = env
+	add_child(world_environment)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_color = Color(0.78, 0.75, 0.62)
-	sun.light_energy = 0.65
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48, -32, 0)
+	sun_light.light_color = Color(0.78, 0.75, 0.62)
+	sun_light.light_energy = 0.65
+	add_child(sun_light)
+	_update_world_lighting()
 
 	_make_box("Ground", Vector3(0, -0.55, 0), Vector3(180, 1, 180), Color(0.20, 0.22, 0.17))
 	_make_box("Road", Vector3(0, -0.02, 0), Vector3(8, 0.08, 150), Color(0.25, 0.25, 0.21))
@@ -471,6 +477,8 @@ func _show_main_menu() -> void:
 func _start_new_game() -> void:
 	player.position = Vector3(0, 1.2, 12)
 	artifact_count = 0
+	game_time_minutes = 494.0
+	_update_world_lighting()
 	health = 100.0
 	stamina = 100.0
 	medkits = 1
@@ -509,6 +517,8 @@ func _continue_game() -> void:
 	stamina = save.get_value("player", "stamina", 100.0)
 	medkits = save.get_value("player", "medkits", 1)
 	bolts = save.get_value("player", "bolts", 10)
+	game_time_minutes = save.get_value("world", "time_minutes", 494.0)
+	_update_world_lighting()
 	extraction_node.visible = artifact_count >= 3 and not mission_complete
 	_update_inventory()
 	_update_quest_ui()
@@ -529,6 +539,7 @@ func _save_game() -> void:
 	save.set_value("player", "stamina", stamina)
 	save.set_value("player", "medkits", medkits)
 	save.set_value("player", "bolts", bolts)
+	save.set_value("world", "time_minutes", game_time_minutes)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	for i in range(bolt_caches.size()):
@@ -740,6 +751,7 @@ func _toggle_pause() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or (pause_panel != null and pause_panel.visible) or (menu_panel != null and menu_panel.visible) or (settings_panel != null and settings_panel.visible) or (trader_panel != null and trader_panel.visible):
 		return
+	_advance_world_time(delta)
 	var input_vec := move_vector
 	if not OS.has_feature("mobile"):
 		input_vec = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -822,6 +834,33 @@ func _rotate_view(delta_pos: Vector2) -> void:
 	player.rotation.y = yaw
 	camera.rotation.x = pitch
 
+
+func _advance_world_time(delta: float) -> void:
+	world_clock_accumulator += delta
+	if world_clock_accumulator < 1.0:
+		return
+	game_time_minutes = fmod(game_time_minutes + 0.12 * world_clock_accumulator, 1440.0)
+	world_clock_accumulator = 0.0
+	_update_world_lighting()
+
+func _update_world_lighting() -> void:
+	if world_environment == null or sun_light == null or sky_material == null:
+		return
+	var phase := (game_time_minutes / 1440.0) * TAU
+	var daylight := clamp(0.5 + 0.5 * sin(phase - PI * 0.5), 0.08, 1.0)
+	var dusk := 1.0 - abs(daylight - 0.5) * 2.0
+	sun_light.rotation_degrees.x = -12.0 - daylight * 48.0
+	sun_light.light_energy = 0.08 + daylight * 0.72
+	sun_light.light_color = Color(0.55, 0.62, 0.72).lerp(Color(0.95, 0.82, 0.62), daylight)
+	world_environment.environment.ambient_light_energy = 0.16 + daylight * 0.52
+	world_environment.environment.ambient_light_color = Color(0.16, 0.20, 0.27).lerp(Color(0.48, 0.49, 0.43), daylight)
+	sky_material.sky_top_color = Color(0.015, 0.025, 0.06).lerp(Color(0.10, 0.16, 0.18), daylight)
+	sky_material.sky_horizon_color = Color(0.06, 0.08, 0.13).lerp(Color(0.48, 0.49, 0.43), daylight)
+	world_environment.environment.fog_light_color = Color(0.10, 0.13, 0.19).lerp(Color(0.55, 0.57, 0.51), daylight)
+	var hour := int(game_time_minutes / 60.0)
+	var minute := int(fmod(game_time_minutes, 60.0))
+	if hud != null:
+		hud.text = "ZONE: SURVIVAL   |   ДЕНЬ 1   %02d:%02d" % [hour, minute]
 
 func _update_status_ui() -> void:
 	if status_label == null:
