@@ -287,7 +287,7 @@ func _toggle_pause() -> void:
 	inventory_panel.visible = false
 
 func _physics_process(delta: float) -> void:
-	if player == null:
+	if player == null or (pause_panel != null and pause_panel.visible):
 		return
 	var input_vec := move_vector
 	if not OS.has_feature("mobile"):
