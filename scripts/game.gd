@@ -41,7 +41,7 @@ var trader_panel: PanelContainer
 var trader_text: Label
 var sprint_enabled := false
 var hazard_tick := 0.0
-const SAVE_PATH := "user://zone_shadow_save.cfg"
+const SAVE_PATH := "user://zone_survival_save.cfg"
 
 func _ready() -> void:
 	_build_world()
@@ -295,7 +295,7 @@ func _build_hud() -> void:
 	hud.position = Vector2(22, 16)
 	hud.add_theme_font_size_override("font_size", 20)
 	hud.add_theme_color_override("font_color", Color(0.88, 0.88, 0.75))
-	hud.text = "ZONE: SHADOW   |   ДЕНЬ 1   08:14"
+	hud.text = "ZONE: SURVIVAL   |   ДЕНЬ 1   08:14"
 	layer.add_child(hud)
 
 	hint = Label.new()
@@ -422,7 +422,7 @@ func _build_main_menu(layer: CanvasLayer) -> void:
 	column.add_theme_constant_override("separation", 13)
 	menu_panel.add_child(column)
 	var title := Label.new()
-	title.text = "ZONE: SHADOW"
+	title.text = "ZONE: SURVIVAL"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color(0.91, 0.69, 0.25))
