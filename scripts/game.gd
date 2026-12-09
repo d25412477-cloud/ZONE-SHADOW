@@ -605,12 +605,16 @@ func _continue_game() -> void:
 	stamina = save.get_value("player", "stamina", 100.0)
 	medkits = save.get_value("player", "medkits", 1)
 	bolts = save.get_value("player", "bolts", 10)
+	guard_quest_active = save.get_value("quests", "guard_active", false)
+	guard_quest_complete = save.get_value("quests", "guard_complete", false)
 	game_time_minutes = save.get_value("world", "time_minutes", 494.0)
 	_update_world_lighting()
 	extraction_node.visible = artifact_count >= 3 and not mission_complete
 	_update_inventory()
 	_update_quest_ui()
 	_update_status_ui()
+	if guard_text != null:
+		_update_guard_dialogue()
 	player.rotation.y = yaw
 	camera.rotation.x = pitch
 	player.velocity = Vector3.ZERO
@@ -627,6 +631,8 @@ func _save_game() -> void:
 	save.set_value("player", "stamina", stamina)
 	save.set_value("player", "medkits", medkits)
 	save.set_value("player", "bolts", bolts)
+	save.set_value("quests", "guard_active", guard_quest_active)
+	save.set_value("quests", "guard_complete", guard_quest_complete)
 	save.set_value("world", "time_minutes", game_time_minutes)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
@@ -821,6 +827,7 @@ func _talk_to_guard() -> void:
 			guard_quest_active = false
 			guard_quest_complete = true
 			_update_inventory()
+			_update_quest_ui()
 			guard_text.text = "Дежурный: Отличная работа. Вот аптечка — она тебе пригодится."
 			hint.text = "ПОБОЧНОЕ ЗАДАНИЕ ВЫПОЛНЕНО: получена аптечка"
 		else:
@@ -843,6 +850,10 @@ func _update_quest_ui() -> void:
 		quest_label.text = "ЦЕЛЬ: добраться до маяка"
 	else:
 		quest_label.text = "ЦЕЛЬ: найти артефакты\nНАЙДЕНО: %d / 3" % artifact_count
+	if guard_quest_complete:
+		quest_label.text += "\nПОБОЧНОЕ: выполнено"
+	elif guard_quest_active:
+		quest_label.text += "\nПОБОЧНОЕ: болты %d / 10" % min(bolts, 10)
 	if pda_panel != null:
 		var pda_text := pda_panel.get_child(0).get_child(1) as Label
 		if mission_complete:
