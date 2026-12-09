@@ -902,10 +902,16 @@ func _make_info_panel(layer: CanvasLayer, heading: String, body: String) -> Pane
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -190
-	panel.offset_top = -145
-	panel.offset_right = 190
-	panel.offset_bottom = 145
+	if heading == "РЮКЗАК":
+		panel.offset_left = -220
+		panel.offset_top = -190
+		panel.offset_right = 220
+		panel.offset_bottom = 190
+	else:
+		panel.offset_left = -190
+		panel.offset_top = -145
+		panel.offset_right = 190
+		panel.offset_bottom = 145
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.035, 0.045, 0.04, 0.96)
 	style.border_color = Color(0.62, 0.49, 0.22)
