@@ -49,6 +49,9 @@ var health := 100.0
 var stamina := 100.0
 var medkits := 1
 var bolts := 10
+var food_rations := 2
+var water_bottles := 2
+var supply_nodes: Array[Node3D] = []
 var trader_node: Node3D
 var guard_node: Node3D
 var guard_panel: PanelContainer
@@ -119,6 +122,35 @@ func _build_world() -> void:
 	_build_world_details()
 	_build_forest_zone()
 	_build_bolt_caches()
+	_build_supply_caches()
+
+
+func _build_supply_caches() -> void:
+	_make_supply_cache(Vector3(-22, 0.45, -13), "ПАЙОК", Color(0.48, 0.37, 0.19))
+	_make_supply_cache(Vector3(22, 0.45, 39), "ВОДА", Color(0.20, 0.40, 0.48))
+	_make_supply_cache(Vector3(54, 0.45, -22), "ПАЙОК", Color(0.48, 0.37, 0.19))
+	_make_supply_cache(Vector3(62, 0.45, 8), "ВОДА", Color(0.20, 0.40, 0.48))
+
+func _make_supply_cache(pos: Vector3, item_type: String, tint: Color) -> void:
+	var cache := Node3D.new()
+	cache.name = "Supply_" + item_type
+	cache.position = pos
+	cache.set_meta("item_type", item_type)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.62, 0.72, 0.62)
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = _material(tint)
+	cache.add_child(mesh_instance)
+	var marker := MeshInstance3D.new()
+	var marker_mesh := BoxMesh.new()
+	marker_mesh.size = Vector3(0.68, 0.10, 0.68)
+	marker.mesh = marker_mesh
+	marker.position.y = 0.18
+	marker.material_override = _material(Color(0.72, 0.66, 0.43))
+	cache.add_child(marker)
+	add_child(cache)
+	supply_nodes.append(cache)
 
 
 func _build_forest_zone() -> void:
@@ -767,6 +799,8 @@ func _continue_game() -> void:
 		artifact_nodes[i].visible = not save.get_value("artifacts", "collected_" + str(i), false)
 	for i in range(bolt_caches.size()):
 		bolt_caches[i].visible = not save.get_value("caches", "collected_" + str(i), false)
+	for i in range(supply_nodes.size()):
+		supply_nodes[i].visible = not save.get_value("supplies", "collected_" + str(i), false)
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
@@ -775,6 +809,8 @@ func _continue_game() -> void:
 	stamina = save.get_value("player", "stamina", 100.0)
 	medkits = save.get_value("player", "medkits", 1)
 	bolts = save.get_value("player", "bolts", 10)
+	food_rations = save.get_value("player", "food_rations", 2)
+	water_bottles = save.get_value("player", "water_bottles", 2)
 	guard_quest_active = save.get_value("quests", "guard_active", false)
 	guard_quest_complete = save.get_value("quests", "guard_complete", false)
 	scout_quest_active = save.get_value("quests", "scout_active", false)
@@ -803,6 +839,8 @@ func _save_game() -> void:
 	save.set_value("player", "stamina", stamina)
 	save.set_value("player", "medkits", medkits)
 	save.set_value("player", "bolts", bolts)
+	save.set_value("player", "food_rations", food_rations)
+	save.set_value("player", "water_bottles", water_bottles)
 	save.set_value("quests", "guard_active", guard_quest_active)
 	save.set_value("quests", "guard_complete", guard_quest_complete)
 	save.set_value("quests", "scout_active", scout_quest_active)
@@ -812,6 +850,8 @@ func _save_game() -> void:
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	for i in range(bolt_caches.size()):
 		save.set_value("caches", "collected_" + str(i), not bolt_caches[i].visible)
+	for i in range(supply_nodes.size()):
+		save.set_value("supplies", "collected_" + str(i), not supply_nodes[i].visible)
 	if save.save(SAVE_PATH) == OK:
 		if continue_menu_button != null:
 			continue_menu_button.disabled = false
@@ -1012,6 +1052,25 @@ func _interact() -> void:
 			_update_guard_dialogue()
 		hint.text = "В ЯЩИКЕ НАЙДЕНО 5 БОЛТОВ"
 		return
+	var nearest_supply: Node3D = null
+	var supply_distance := 3.0
+	for supply in supply_nodes:
+		if supply.visible:
+			var distance_to_supply := player.global_position.distance_to(supply.global_position)
+			if distance_to_supply < supply_distance:
+				nearest_supply = supply
+				supply_distance = distance_to_supply
+	if nearest_supply != null:
+		nearest_supply.visible = false
+		var supply_type := str(nearest_supply.get_meta("item_type", "ПАЙОК"))
+		if supply_type == "ВОДА":
+			water_bottles += 1
+			hint.text = "НАЙДЕНА БУТЫЛКА ВОДЫ"
+		else:
+			food_rations += 1
+			hint.text = "НАЙДЕН СУХПАЙОК"
+		_update_inventory()
+		return
 	var nearest: Node3D = null
 	var nearest_distance := 3.5
 	for artifact in artifact_nodes:
@@ -1149,7 +1208,7 @@ func _update_quest_ui() -> void:
 
 func _update_inventory() -> void:
 	if inventory_text != null:
-		inventory_text.text = "СНАРЯЖЕНИЕ\n\nАртефакты: %d\nДетектор: исправен\nАптечки: %d\nБолты: %d\n\nВес: 4.2 / 30 кг" % [artifact_count, medkits, bolts]
+		inventory_text.text = "РЮКЗАК / СНАРЯЖЕНИЕ\n\nАртефакты: %d\nДетектор: исправен\nАптечки: %d\nБолты: %d\nСухпайки: %d\nБутылки воды: %d\n\nПатроны: пока нет оружия" % [artifact_count, medkits, bolts, food_rations, water_bottles]
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
