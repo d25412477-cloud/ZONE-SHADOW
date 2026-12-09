@@ -48,6 +48,15 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --import
 
+      - name: Runtime smoke test
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 3 2>&1 | tee /tmp/zone-runtime.log
+          if grep -E "SCRIPT ERROR:|ERROR:" /tmp/zone-runtime.log; then
+            echo "Godot runtime smoke test found errors."
+            exit 1
+          fi
+
       - name: Configure Godot Android export
         run: |
           mkdir -p "$HOME/.config/godot"
