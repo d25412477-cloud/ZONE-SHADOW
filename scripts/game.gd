@@ -14,6 +14,9 @@ var look_last := Vector2.ZERO
 var yaw := 0.0
 var pitch := 0.0
 var mobile_jump := false
+var pda_panel: PanelContainer
+var inventory_panel: PanelContainer
+var pause_panel: PanelContainer
 
 func _ready() -> void:
 	_build_world()
@@ -141,40 +144,147 @@ func _build_player() -> void:
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "HUD"
 	add_child(layer)
+
 	hud = Label.new()
-	hud.position = Vector2(22, 18)
-	hud.add_theme_font_size_override("font_size", 22)
-	hud.add_theme_color_override("font_color", Color(0.82, 0.88, 0.79))
-	hud.text = "ZONE: SHADOW   |   DAY 01   08:14"
+	hud.position = Vector2(22, 16)
+	hud.add_theme_font_size_override("font_size", 20)
+	hud.add_theme_color_override("font_color", Color(0.88, 0.88, 0.75))
+	hud.text = "ZONE: SHADOW   |   ДЕНЬ 1   08:14"
 	layer.add_child(hud)
+
 	hint = Label.new()
 	hint.anchor_left = 0.5
 	hint.anchor_top = 1.0
 	hint.anchor_right = 0.5
 	hint.anchor_bottom = 1.0
-	hint.offset_left = -230
-	hint.offset_top = -54
-	hint.offset_right = 230
-	hint.offset_bottom = -20
+	hint.offset_left = -250
+	hint.offset_top = -42
+	hint.offset_right = 250
+	hint.offset_bottom = -12
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 16)
-	hint.add_theme_color_override("font_color", Color(0.85, 0.84, 0.72))
-	hint.text = "THE OUTSKIRTS  •  Explore the abandoned village"
+	hint.add_theme_font_size_override("font_size", 15)
+	hint.add_theme_color_override("font_color", Color(0.88, 0.82, 0.63))
+	hint.text = "ЗАДАНИЕ: исследуйте заброшенную деревню"
 	layer.add_child(hint)
+
 	var crosshair := Label.new()
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_top = 0.5
 	crosshair.anchor_right = 0.5
 	crosshair.anchor_bottom = 0.5
 	crosshair.offset_left = -8
-	crosshair.offset_top = -14
+	crosshair.offset_top = -15
 	crosshair.offset_right = 8
-	crosshair.offset_bottom = 14
+	crosshair.offset_bottom = 15
 	crosshair.text = "+"
-	crosshair.add_theme_font_size_override("font_size", 22)
-	crosshair.add_theme_color_override("font_color", Color(0.85, 0.9, 0.8, 0.7))
+	crosshair.add_theme_font_size_override("font_size", 24)
+	crosshair.add_theme_color_override("font_color", Color(0.9, 0.92, 0.82, 0.8))
 	layer.add_child(crosshair)
+
+	var joystick := Label.new()
+	joystick.anchor_left = 0.0
+	joystick.anchor_top = 1.0
+	joystick.anchor_bottom = 1.0
+	joystick.offset_left = 35
+	joystick.offset_top = -150
+	joystick.offset_bottom = -45
+	joystick.text = "◉"
+	joystick.add_theme_font_size_override("font_size", 76)
+	joystick.add_theme_color_override("font_color", Color(0.78, 0.83, 0.76, 0.45))
+	layer.add_child(joystick)
+
+	_make_hud_button(layer, "ПРЫЖОК", 1.0, 1.0, -145, -105, -25, -65, _on_jump_pressed)
+	_make_hud_button(layer, "ПДА", 1.0, 1.0, -225, -185, -155, -145, _toggle_pda)
+	_make_hud_button(layer, "РЮКЗАК", 1.0, 1.0, -145, -185, -25, -145, _toggle_inventory)
+	_make_hud_button(layer, "Ⅱ", 1.0, 0.0, -66, 18, -18, 66, _toggle_pause)
+
+	pda_panel = _make_info_panel(layer, "КПК  /  КАРТА ЗОНЫ", "СВАЛКА\n\nТекущее положение: окраина деревни\n\nЗадание: найти следы сталкеров.\nОпасность: неизвестна.")
+	inventory_panel = _make_info_panel(layer, "РЮКЗАК", "СНАРЯЖЕНИЕ\n\nПистолет: нет\nПатроны: 0\nАптечки: 1\nБолты: 5\n\nВес: 4.2 / 30 кг")
+	pause_panel = _make_info_panel(layer, "ПАУЗА", "ИГРА ПРИОСТАНОВЛЕНА\n\nНажмите «ПРОДОЛЖИТЬ», чтобы вернуться в Зону.")
+	pda_panel.visible = false
+	inventory_panel.visible = false
+	pause_panel.visible = false
+
+func _make_hud_button(layer: CanvasLayer, caption: String, ax: float, ay: float, left: float, top: float, right: float, bottom: float, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.anchor_left = ax
+	button.anchor_right = ax
+	button.anchor_top = ay
+	button.anchor_bottom = ay
+	button.offset_left = left
+	button.offset_top = top
+	button.offset_right = right
+	button.offset_bottom = bottom
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_color_override("font_color", Color(0.95, 0.91, 0.77))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.075, 0.07, 0.82)
+	style.border_color = Color(0.55, 0.48, 0.27, 0.9)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(5)
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("hover", style)
+	button.add_theme_stylebox_override("pressed", style)
+	button.pressed.connect(callback)
+	layer.add_child(button)
+
+func _make_info_panel(layer: CanvasLayer, heading: String, body: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -190
+	panel.offset_top = -145
+	panel.offset_right = 190
+	panel.offset_bottom = 145
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.035, 0.045, 0.04, 0.96)
+	style.border_color = Color(0.62, 0.49, 0.22)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	panel.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 16)
+	panel.add_child(column)
+	var title := Label.new()
+	title.text = heading
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.95, 0.69, 0.19))
+	column.add_child(title)
+	var text_label := Label.new()
+	text_label.text = body
+	text_label.add_theme_font_size_override("font_size", 17)
+	text_label.add_theme_color_override("font_color", Color(0.84, 0.85, 0.77))
+	column.add_child(text_label)
+	var close := Button.new()
+	close.text = "ЗАКРЫТЬ / ПРОДОЛЖИТЬ"
+	close.pressed.connect(func(): panel.visible = false)
+	column.add_child(close)
+	layer.add_child(panel)
+	return panel
+
+func _on_jump_pressed() -> void:
+	mobile_jump = true
+
+func _toggle_pda() -> void:
+	pda_panel.visible = not pda_panel.visible
+	inventory_panel.visible = false
+	pause_panel.visible = false
+
+func _toggle_inventory() -> void:
+	inventory_panel.visible = not inventory_panel.visible
+	pda_panel.visible = false
+	pause_panel.visible = false
+
+func _toggle_pause() -> void:
+	pause_panel.visible = not pause_panel.visible
+	pda_panel.visible = false
+	inventory_panel.visible = false
 
 func _physics_process(delta: float) -> void:
 	if player == null:
@@ -196,7 +306,7 @@ func _physics_process(delta: float) -> void:
 	mobile_jump = false
 	player.move_and_slide()
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if event.position.x < get_viewport().size.x * 0.42 and move_touch == -1:
