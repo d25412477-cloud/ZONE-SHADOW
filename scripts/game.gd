@@ -118,6 +118,18 @@ func _build_forest_zone() -> void:
 	_make_box("ForestOutpostWallC", Vector3(52.6, 1.6, -18), Vector3(0.25, 3, 8), Color(0.29, 0.28, 0.23))
 	_make_box("ForestOutpostRoof", Vector3(57, 3.15, -18), Vector3(9, 0.25, 8), Color(0.18, 0.20, 0.17))
 	_make_box("ForestOutpostCrate", Vector3(56, 0.65, -17), Vector3(1.1, 1.1, 1.1), Color(0.36, 0.27, 0.15))
+	# Остов старого автобуса у лесной дороги.
+	_make_box("ForestBusBody", Vector3(34, 1.0, 20), Vector3(7.5, 2.0, 2.6), Color(0.25, 0.29, 0.25))
+	_make_box("ForestBusRoof", Vector3(34, 2.08, 20), Vector3(7.2, 0.18, 2.45), Color(0.18, 0.22, 0.19))
+	for window_x in [31.2, 33.0, 34.8, 36.2]:
+		_make_box("BusWindow", Vector3(window_x, 1.55, 18.68), Vector3(1.25, 0.65, 0.08), Color(0.08, 0.13, 0.14))
+	# Небольшая наблюдательная вышка как ориентир.
+	_make_box("WatchTowerLegA", Vector3(65, 2.2, 28), Vector3(0.22, 4.4, 0.22), Color(0.24, 0.22, 0.17))
+	_make_box("WatchTowerLegB", Vector3(68, 2.2, 28), Vector3(0.22, 4.4, 0.22), Color(0.24, 0.22, 0.17))
+	_make_box("WatchTowerLegC", Vector3(65, 2.2, 31), Vector3(0.22, 4.4, 0.22), Color(0.24, 0.22, 0.17))
+	_make_box("WatchTowerLegD", Vector3(68, 2.2, 31), Vector3(0.22, 4.4, 0.22), Color(0.24, 0.22, 0.17))
+	_make_box("WatchTowerDeck", Vector3(66.5, 4.35, 29.5), Vector3(4.0, 0.25, 4.0), Color(0.32, 0.27, 0.18))
+	_make_box("WatchTowerRoof", Vector3(66.5, 6.2, 29.5), Vector3(4.4, 0.18, 4.4), Color(0.19, 0.22, 0.18))
 	# Камни вдоль тропы как ориентиры.
 	for rock_pos in [Vector3(35, 0.45, -34), Vector3(54, 0.55, 8), Vector3(36, 0.4, 39), Vector3(63, 0.5, 48)]:
 		var rock := MeshInstance3D.new()
