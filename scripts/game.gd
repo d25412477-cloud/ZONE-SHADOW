@@ -82,6 +82,10 @@ var hazard_tick := 0.0
 const SAVE_PATH := "user://zone_survival_save.cfg"
 
 func _ready() -> void:
+	$StartupFallback.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("ZONE BOOT: starting world generation")
 	_build_world()
 	_build_player()
 	if camera != null:
