@@ -49,6 +49,8 @@ var rain_particles: GPUParticles3D
 var weather_mode := 0
 var health := 100.0
 var stamina := 100.0
+var hunger := 100.0
+var thirst := 100.0
 var medkits := 1
 var bolts := 10
 var food_rations := 2
