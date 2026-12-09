@@ -1,4 +1,4 @@
-name: Build ZONE SHADOW Android APK
+name: Build ZONE SURVIVAL Android APK
 
 on:
   workflow_dispatch:
@@ -66,19 +66,12 @@ jobs:
 
       - name: Export Android APK
         run: |
-          echo "=== Android SDK packages ==="
-          ls -la "$ANDROID_HOME/build-tools" || true
-          ls -la "$ANDROID_HOME/platforms/android-35" || true
-          echo "=== Godot export templates ==="
-          ls -la "$HOME/.local/share/godot/export_templates/4.4.1.stable" || true
-          echo "=== Godot editor settings ==="
-          cat "$HOME/.config/godot/editor_settings-4.4.tres"
           mkdir -p build
-          godot --headless --verbose --path . --export-debug "Android" build/ZONE-SHADOW.apk
+          godot --headless --verbose --path . --export-debug "Android" build/ZONE-SURVIVAL.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZONE-SHADOW-APK
-          path: build/ZONE-SHADOW.apk
+          name: ZONE-SURVIVAL-APK
+          path: build/ZONE-SURVIVAL.apk
           if-no-files-found: error
