@@ -26,6 +26,8 @@ var artifact_nodes: Array[Node3D] = []
 var bolt_caches: Array[Node3D] = []
 var mutants: Array[Node3D] = []
 var ammo := 12
+var reserve_ammo := 36
+var ammo_caches: Array[Node3D] = []
 var weapon_cooldown := 0.0
 var flashlight: SpotLight3D
 var artifact_count := 0
@@ -96,6 +98,7 @@ func _build_world() -> void:
 	_build_world_details()
 	_build_bolt_caches()
 	_build_mutants()
+	_build_ammo_caches()
 
 func _build_world_details() -> void:
 	_make_box("AbandonedTruckBody", Vector3(-8, 0.8, -48), Vector3(4.8, 1.5, 2.2), Color(0.24, 0.27, 0.22))
@@ -141,6 +144,29 @@ func _make_bolt_cache(pos: Vector3) -> void:
 	cache.add_child(stripe)
 	add_child(cache)
 	bolt_caches.append(cache)
+
+func _build_ammo_caches() -> void:
+	_make_ammo_cache(Vector3(10, 0.55, -43))
+	_make_ammo_cache(Vector3(-25, 0.55, 15))
+
+func _make_ammo_cache(pos: Vector3) -> void:
+	var pickup := Node3D.new()
+	pickup.position = pos
+	var box := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.55, 0.32, 0.75)
+	box.mesh = mesh
+	box.material_override = _material(Color(0.36, 0.39, 0.28))
+	pickup.add_child(box)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.58, 0.08, 0.78)
+	stripe.mesh = stripe_mesh
+	stripe.position.y = 0.08
+	stripe.material_override = _material(Color(0.72, 0.62, 0.30))
+	pickup.add_child(stripe)
+	add_child(pickup)
+	ammo_caches.append(pickup)
 
 func _build_mutants() -> void:
 	_make_mutant(Vector3(13, 0, -27))
@@ -410,6 +436,7 @@ func _build_hud() -> void:
 	_make_hud_button(layer, "АПТЕЧКА", 1.0, 1.0, -145, -255, -25, -215, _use_medkit)
 	_make_hud_button(layer, "ФОНАРЬ", 1.0, 1.0, -250, -315, -150, -275, _toggle_flashlight)
 	_make_hud_button(layer, "ОГОНЬ", 1.0, 1.0, -145, -315, -25, -275, _fire_weapon)
+	_make_hud_button(layer, "ПЕРЕЗАРЯДКА", 1.0, 1.0, -250, -375, -105, -335, _reload_weapon)
 
 	pda_panel = _make_info_panel(layer, "КПК  /  КАРТА ЗОНЫ", "СВАЛКА\n\nТекущее положение: окраина деревни\n\nЗадание: найти следы сталкеров.\nОпасность: неизвестна.")
 	inventory_panel = _make_info_panel(layer, "РЮКЗАК", "СНАРЯЖЕНИЕ\n\nПистолет: нет\nПатроны: 0\nАптечки: 1\nБолты: 5\n\nВес: 4.2 / 30 кг")
@@ -518,6 +545,7 @@ func _start_new_game() -> void:
 	medkits = 1
 	bolts = 10
 	ammo = 12
+	reserve_ammo = 36
 	sprint_enabled = false
 	for mutant in mutants:
 		mutant.visible = true
@@ -527,6 +555,8 @@ func _start_new_game() -> void:
 	for artifact in artifact_nodes:
 		artifact.visible = true
 	for cache in bolt_caches:
+		cache.visible = true
+	for cache in ammo_caches:
 		cache.visible = true
 	_update_inventory()
 	_update_quest_ui()
@@ -547,6 +577,8 @@ func _continue_game() -> void:
 		artifact_nodes[i].visible = not save.get_value("artifacts", "collected_" + str(i), false)
 	for i in range(bolt_caches.size()):
 		bolt_caches[i].visible = not save.get_value("caches", "collected_" + str(i), false)
+	for i in range(ammo_caches.size()):
+		ammo_caches[i].visible = not save.get_value("ammo_caches", "collected_" + str(i), false)
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
@@ -556,6 +588,7 @@ func _continue_game() -> void:
 	medkits = save.get_value("player", "medkits", 1)
 	bolts = save.get_value("player", "bolts", 10)
 	ammo = save.get_value("player", "ammo", 12)
+	reserve_ammo = save.get_value("player", "reserve_ammo", 36)
 	for i in range(mutants.size()):
 		mutants[i].visible = not save.get_value("mutants", "defeated_" + str(i), false)
 	extraction_node.visible = artifact_count >= 3 and not mission_complete
@@ -579,12 +612,15 @@ func _save_game() -> void:
 	save.set_value("player", "medkits", medkits)
 	save.set_value("player", "bolts", bolts)
 	save.set_value("player", "ammo", ammo)
+	save.set_value("player", "reserve_ammo", reserve_ammo)
 	for i in range(mutants.size()):
 		save.set_value("mutants", "defeated_" + str(i), not mutants[i].visible)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	for i in range(bolt_caches.size()):
 		save.set_value("caches", "collected_" + str(i), not bolt_caches[i].visible)
+	for i in range(ammo_caches.size()):
+		save.set_value("ammo_caches", "collected_" + str(i), not ammo_caches[i].visible)
 	if save.save(SAVE_PATH) == OK:
 		if continue_menu_button != null:
 			continue_menu_button.disabled = false
@@ -681,6 +717,20 @@ func _buy_medkit() -> void:
 	_update_inventory()
 	trader_text.text = "ТОРГОВЕЦ: Сделка состоялась. Береги себя.\\n\\nБолтов: %d\\nАптечек: %d" % [bolts, medkits]
 
+func _reload_weapon() -> void:
+	if ammo >= 12:
+		hint.text = "МАГАЗИН УЖЕ ПОЛОН"
+		return
+	if reserve_ammo <= 0:
+		hint.text = "НЕТ ЗАПАСНЫХ ПАТРОНОВ"
+		return
+	var needed := 12 - ammo
+	var loaded := min(needed, reserve_ammo)
+	ammo += loaded
+	reserve_ammo -= loaded
+	_update_inventory()
+	hint.text = "ПЕРЕЗАРЯДКА: +%d ПАТРОНОВ" % loaded
+
 func _toggle_flashlight() -> void:
 	flashlight.visible = not flashlight.visible
 	hint.text = "ФОНАРЬ ВКЛЮЧЁН" if flashlight.visible else "ФОНАРЬ ВЫКЛЮЧЕН"
@@ -736,6 +786,20 @@ func _interact() -> void:
 		extraction_node.visible = false
 		_update_quest_ui()
 		hint.text = "ЗАДАНИЕ ВЫПОЛНЕНО! Вы добрались до точки эвакуации."
+		return
+	var nearest_ammo_cache: Node3D = null
+	var ammo_cache_distance := 3.0
+	for cache in ammo_caches:
+		if cache.visible:
+			var ammo_d := player.global_position.distance_to(cache.global_position)
+			if ammo_d < ammo_cache_distance:
+				nearest_ammo_cache = cache
+				ammo_cache_distance = ammo_d
+	if nearest_ammo_cache != null:
+		nearest_ammo_cache.visible = false
+		reserve_ammo += 12
+		_update_inventory()
+		hint.text = "НАЙДЕНЫ ПАТРОНЫ: +12 В ЗАПАС"
 		return
 	var nearest_cache: Node3D = null
 	var cache_distance := 3.0
@@ -800,7 +864,7 @@ func _update_quest_ui() -> void:
 
 func _update_inventory() -> void:
 	if inventory_text != null:
-		inventory_text.text = "СНАРЯЖЕНИЕ\n\nАртефакты: %d\nОружие: ПМ\nПатроны: %d\nАптечки: %d\nБолты: %d\n\nВес: 4.2 / 30 кг" % [artifact_count, ammo, medkits, bolts]
+		inventory_text.text = "СНАРЯЖЕНИЕ\n\nАртефакты: %d\nОружие: ПМ\nПатроны: %d\nАптечки: %d\nБолты: %d\n\nВес: 4.2 / 30 кг" % [artifact_count, ammo, reserve_ammo, medkits, bolts]
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
