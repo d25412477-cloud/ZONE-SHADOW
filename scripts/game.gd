@@ -272,7 +272,7 @@ func _reload_weapon() -> void:
 		hint.text = "НЕТ ПАТРОНОВ В ЗАПАСЕ"
 		return
 	var needed := 12 - ammo_in_magazine
-	var loaded := min(needed, reserve_ammo)
+	var loaded: int = mini(needed, reserve_ammo)
 	ammo_in_magazine += loaded
 	reserve_ammo -= loaded
 	_update_weapon_ui()
@@ -1641,7 +1641,7 @@ func _update_world_lighting() -> void:
 	if world_environment == null or sun_light == null or sky_material == null:
 		return
 	var phase := (game_time_minutes / 1440.0) * TAU
-	var daylight := clamp(0.5 + 0.5 * sin(phase - PI * 0.5), 0.08, 1.0)
+	var daylight: float = clampf(0.5 + 0.5 * sin(phase - PI * 0.5), 0.08, 1.0)
 	sun_light.rotation_degrees.x = -12.0 - daylight * 48.0
 	sun_light.light_energy = 0.08 + daylight * 0.72
 	sun_light.light_color = Color(0.55, 0.62, 0.72).lerp(Color(0.95, 0.82, 0.62), daylight)
