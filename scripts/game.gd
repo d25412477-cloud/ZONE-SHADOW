@@ -54,6 +54,15 @@ var bolts := 10
 var food_rations := 2
 var water_bottles := 2
 var supply_nodes: Array[Node3D] = []
+var ammo_nodes: Array[Node3D] = []
+var target_nodes: Array[Node3D] = []
+var ammo_in_magazine := 12
+var reserve_ammo := 48
+var weapon_cooldown := 0.0
+var weapon_aiming := false
+var weapon_label: Label
+var weapon_root: Node3D
+var targets_hit := 0
 var trader_node: Node3D
 var guard_node: Node3D
 var guard_panel: PanelContainer
@@ -125,6 +134,154 @@ func _build_world() -> void:
 	_build_forest_zone()
 	_build_bolt_caches()
 	_build_supply_caches()
+	_build_ammo_caches()
+	_build_practice_targets()
+
+
+
+func _build_ammo_caches() -> void:
+	_make_ammo_cache(Vector3(12, 0.45, -31))
+	_make_ammo_cache(Vector3(61, 0.45, 39))
+
+func _make_ammo_cache(pos: Vector3) -> void:
+	var cache := Node3D.new()
+	cache.name = "AmmoSupply"
+	cache.position = pos
+	var crate := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.72, 0.62, 0.72)
+	crate.mesh = mesh
+	crate.material_override = _material(Color(0.28, 0.34, 0.25))
+	cache.add_child(crate)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.76, 0.12, 0.76)
+	stripe.mesh = stripe_mesh
+	stripe.position.y = 0.16
+	stripe.material_override = _material(Color(0.66, 0.52, 0.24))
+	cache.add_child(stripe)
+	add_child(cache)
+	ammo_nodes.append(cache)
+
+func _build_practice_targets() -> void:
+	_make_practice_target(Vector3(14, 1.0, -18))
+	_make_practice_target(Vector3(-24, 1.0, -42))
+	_make_practice_target(Vector3(55, 1.0, 18))
+
+func _make_practice_target(pos: Vector3) -> void:
+	var target := StaticBody3D.new()
+	target.name = "PracticeTarget"
+	target.position = pos
+	target.add_to_group("shootable")
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.0, 1.8, 0.35)
+	shape_node.shape = shape
+	shape_node.position.y = 0.9
+	target.add_child(shape_node)
+	var board := MeshInstance3D.new()
+	var board_mesh := BoxMesh.new()
+	board_mesh.size = Vector3(1.0, 1.8, 0.18)
+	board.mesh = board_mesh
+	board.position.y = 0.9
+	board.material_override = _material(Color(0.48, 0.38, 0.23))
+	target.add_child(board)
+	var center := MeshInstance3D.new()
+	var center_mesh := SphereMesh.new()
+	center_mesh.radius = 0.18
+	center.mesh = center_mesh
+	center.position = Vector3(0, 1.0, -0.12)
+	var center_mat := StandardMaterial3D.new()
+	center_mat.albedo_color = Color(0.72, 0.34, 0.19)
+	center_mat.emission_enabled = true
+	center_mat.emission = Color(0.28, 0.06, 0.02)
+	center.material_override = center_mat
+	target.add_child(center)
+	add_child(target)
+	target_nodes.append(target)
+
+func _build_weapon_model() -> void:
+	weapon_root = Node3D.new()
+	weapon_root.name = "FieldToolView"
+	weapon_root.position = Vector3(0.28, -0.27, -0.55)
+	camera.add_child(weapon_root)
+	var body := MeshInstance3D.new()
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(0.16, 0.18, 0.58)
+	body.mesh = body_mesh
+	body.material_override = _material(Color(0.16, 0.19, 0.16))
+	weapon_root.add_child(body)
+	var grip := MeshInstance3D.new()
+	var grip_mesh := BoxMesh.new()
+	grip_mesh.size = Vector3(0.12, 0.22, 0.16)
+	grip.mesh = grip_mesh
+	grip.position = Vector3(0, -0.16, 0.12)
+	grip.material_override = _material(Color(0.22, 0.18, 0.13))
+	weapon_root.add_child(grip)
+	var sight := MeshInstance3D.new()
+	var sight_mesh := BoxMesh.new()
+	sight_mesh.size = Vector3(0.06, 0.08, 0.10)
+	sight.mesh = sight_mesh
+	sight.position = Vector3(0, 0.12, -0.08)
+	sight.material_override = _material(Color(0.08, 0.09, 0.08))
+	weapon_root.add_child(sight)
+
+func _update_weapon_ui() -> void:
+	if weapon_label != null:
+		weapon_label.text = "ПОЛЕВОЙ КАРАБИН  |  %02d / %02d" % [ammo_in_magazine, reserve_ammo]
+	if inventory_grid != null and inventory_grid.get_child_count() == 6:
+		inventory_grid.get_child(5).text = "ПАТРОНЫ: %d / %d" % [ammo_in_magazine, reserve_ammo]
+
+func _fire_weapon() -> void:
+	if weapon_cooldown > 0.0:
+		return
+	if ammo_in_magazine <= 0:
+		hint.text = "МАГАЗИН ПУСТ — НАЖМИТЕ ПЕРЕЗАРЯДКА"
+		return
+	ammo_in_magazine -= 1
+	weapon_cooldown = 0.28
+	if weapon_root != null:
+		weapon_root.position.z = -0.48
+		var tween := create_tween()
+		tween.tween_property(weapon_root, "position:z", -0.55, 0.09)
+	var origin := camera.global_position
+	var destination := origin + (-camera.global_transform.basis.z * 55.0)
+	var query := PhysicsRayQueryParameters3D.create(origin, destination)
+	query.exclude = [player.get_rid()]
+	query.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var collider = hit.get("collider")
+		if collider is Node and collider.is_in_group("shootable"):
+			collider.visible = false
+			targets_hit += 1
+			hint.text = "УЧЕБНАЯ МИШЕНЬ ПОРАЖЕНА: %d / %d" % [targets_hit, target_nodes.size()]
+		else:
+			hint.text = "ВЫСТРЕЛ"
+	else:
+		hint.text = "ВЫСТРЕЛ"
+	_update_weapon_ui()
+
+func _reload_weapon() -> void:
+	if ammo_in_magazine >= 12:
+		hint.text = "МАГАЗИН УЖЕ ПОЛОН"
+		return
+	if reserve_ammo <= 0:
+		hint.text = "НЕТ ПАТРОНОВ В ЗАПАСЕ"
+		return
+	var needed := 12 - ammo_in_magazine
+	var loaded := min(needed, reserve_ammo)
+	ammo_in_magazine += loaded
+	reserve_ammo -= loaded
+	_update_weapon_ui()
+	hint.text = "ПЕРЕЗАРЯДКА ЗАВЕРШЕНА"
+
+func _toggle_weapon_aim() -> void:
+	weapon_aiming = not weapon_aiming
+	camera.fov = 58.0 if weapon_aiming else 78.0
+	if weapon_root != null:
+		weapon_root.position = Vector3(0.0, -0.22, -0.62) if weapon_aiming else Vector3(0.28, -0.27, -0.55)
+	hint.text = "ПРИЦЕЛИВАНИЕ" if weapon_aiming else "ОБЫЧНЫЙ ОБЗОР"
 
 
 func _build_supply_caches() -> void:
@@ -453,6 +610,7 @@ func _build_player() -> void:
 	add_child(player)
 	_build_weather_effects()
 	_build_audio_system()
+	_build_weapon_model()
 
 func _make_generated_wav(duration: float, looping: bool, footstep: bool) -> AudioStreamWAV:
 	var sample_rate := 11025
@@ -600,6 +758,20 @@ func _build_hud() -> void:
 	_update_status_ui()
 	_update_detector_ui()
 	_update_quest_ui()
+	weapon_label = Label.new()
+	weapon_label.anchor_left = 1.0
+	weapon_label.anchor_right = 1.0
+	weapon_label.anchor_top = 1.0
+	weapon_label.anchor_bottom = 1.0
+	weapon_label.offset_left = -250
+	weapon_label.offset_right = -22
+	weapon_label.offset_top = -62
+	weapon_label.offset_bottom = -30
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weapon_label.add_theme_font_size_override("font_size", 18)
+	weapon_label.add_theme_color_override("font_color", Color(0.91, 0.83, 0.61))
+	layer.add_child(weapon_label)
+	_update_weapon_ui()
 
 	weather_label = Label.new()
 	weather_label.position = Vector2(22, 87)
@@ -656,6 +828,9 @@ func _build_hud() -> void:
 	_make_hud_button(layer, "ПОГОДА", 0.0, 1.0, 22, -220, 122, -180, _cycle_weather)
 	_make_hud_button(layer, "ФОНАРЬ", 1.0, 1.0, -250, -315, -150, -275, _toggle_flashlight)
 	_make_hud_button(layer, "ДЕТЕКТОР", 1.0, 1.0, -145, -315, -25, -275, _toggle_detector)
+	_make_hud_button(layer, "ОГОНЬ", 1.0, 1.0, -125, -385, -25, -345, _fire_weapon)
+	_make_hud_button(layer, "ПЕРЕЗАРЯДКА", 1.0, 1.0, -145, -435, -25, -395, _reload_weapon)
+	_make_hud_button(layer, "ПРИЦЕЛ", 1.0, 1.0, -250, -385, -150, -345, _toggle_weapon_aim)
 
 	pda_panel = _make_info_panel(layer, "КПК  /  КАРТА ЗОНЫ", "СВАЛКА\n\nТекущее положение: окраина деревни\n\nЗадание: найти артефакты и изучить аномалии.\nОпасность: неизвестна.")
 	inventory_panel = _make_info_panel(layer, "РЮКЗАК", "СНАРЯЖЕНИЕ")
@@ -784,6 +959,7 @@ func _start_new_game() -> void:
 	for cache in bolt_caches:
 		cache.visible = true
 	_update_inventory()
+	_update_weapon_ui()
 	_update_quest_ui()
 	_update_status_ui()
 	player.velocity = Vector3.ZERO
@@ -804,6 +980,10 @@ func _continue_game() -> void:
 		bolt_caches[i].visible = not save.get_value("caches", "collected_" + str(i), false)
 	for i in range(supply_nodes.size()):
 		supply_nodes[i].visible = not save.get_value("supplies", "collected_" + str(i), false)
+	for i in range(ammo_nodes.size()):
+		ammo_nodes[i].visible = not save.get_value("ammo", "collected_" + str(i), false)
+	for i in range(target_nodes.size()):
+		target_nodes[i].visible = not save.get_value("targets", "destroyed_" + str(i), false)
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
@@ -814,6 +994,9 @@ func _continue_game() -> void:
 	bolts = save.get_value("player", "bolts", 10)
 	food_rations = save.get_value("player", "food_rations", 2)
 	water_bottles = save.get_value("player", "water_bottles", 2)
+	ammo_in_magazine = save.get_value("player", "ammo_magazine", 12)
+	reserve_ammo = save.get_value("player", "reserve_ammo", 48)
+	targets_hit = save.get_value("player", "targets_hit", 0)
 	guard_quest_active = save.get_value("quests", "guard_active", false)
 	guard_quest_complete = save.get_value("quests", "guard_complete", false)
 	scout_quest_active = save.get_value("quests", "scout_active", false)
@@ -844,6 +1027,9 @@ func _save_game() -> void:
 	save.set_value("player", "bolts", bolts)
 	save.set_value("player", "food_rations", food_rations)
 	save.set_value("player", "water_bottles", water_bottles)
+	save.set_value("player", "ammo_magazine", ammo_in_magazine)
+	save.set_value("player", "reserve_ammo", reserve_ammo)
+	save.set_value("player", "targets_hit", targets_hit)
 	save.set_value("quests", "guard_active", guard_quest_active)
 	save.set_value("quests", "guard_complete", guard_quest_complete)
 	save.set_value("quests", "scout_active", scout_quest_active)
@@ -855,6 +1041,10 @@ func _save_game() -> void:
 		save.set_value("caches", "collected_" + str(i), not bolt_caches[i].visible)
 	for i in range(supply_nodes.size()):
 		save.set_value("supplies", "collected_" + str(i), not supply_nodes[i].visible)
+	for i in range(ammo_nodes.size()):
+		save.set_value("ammo", "collected_" + str(i), not ammo_nodes[i].visible)
+	for i in range(target_nodes.size()):
+		save.set_value("targets", "destroyed_" + str(i), not target_nodes[i].visible)
 	if save.save(SAVE_PATH) == OK:
 		if continue_menu_button != null:
 			continue_menu_button.disabled = false
@@ -1080,6 +1270,21 @@ func _interact() -> void:
 			hint.text = "НАЙДЕН СУХПАЙОК"
 		_update_inventory()
 		return
+	var nearest_ammo: Node3D = null
+	var ammo_distance := 3.0
+	for ammo_cache in ammo_nodes:
+		if ammo_cache.visible:
+			var ammo_d := player.global_position.distance_to(ammo_cache.global_position)
+			if ammo_d < ammo_distance:
+				nearest_ammo = ammo_cache
+				ammo_distance = ammo_d
+	if nearest_ammo != null:
+		nearest_ammo.visible = false
+		reserve_ammo += 24
+		_update_inventory()
+		_update_weapon_ui()
+		hint.text = "НАЙДЕНЫ ПАТРОНЫ: +24"
+		return
 	var nearest: Node3D = null
 	var nearest_distance := 3.5
 	for artifact in artifact_nodes:
@@ -1268,7 +1473,7 @@ func _show_artifacts() -> void:
 	hint.text = "АРТЕФАКТЫ: %d" % artifact_count
 
 func _show_ammo() -> void:
-	hint.text = "ПАТРОНЫ: ОРУЖИЕ ПОКА НЕ НАЙДЕНО"
+	hint.text = "ПАТРОНЫ: %d В МАГАЗИНЕ / %d В ЗАПАСЕ" % [ammo_in_magazine, reserve_ammo]
 
 func _update_inventory() -> void:
 	if inventory_text != null:
@@ -1279,7 +1484,7 @@ func _update_inventory() -> void:
 		inventory_grid.get_child(2).text = "ВОДА: %d" % water_bottles
 		inventory_grid.get_child(3).text = "БОЛТЫ: %d" % bolts
 		inventory_grid.get_child(4).text = "АРТЕФАКТЫ: %d" % artifact_count
-		inventory_grid.get_child(5).text = "ПАТРОНЫ: 0"
+		inventory_grid.get_child(5).text = "ПАТРОНЫ: %d / %d" % [ammo_in_magazine, reserve_ammo]
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
@@ -1332,6 +1537,7 @@ func _physics_process(delta: float) -> void:
 		footstep_timer = 0.0
 	_update_detector_ui()
 	_update_objective_compass()
+	weapon_cooldown = max(0.0, weapon_cooldown - delta)
 	var in_hazard := false
 	for artifact in artifact_nodes:
 		if is_instance_valid(artifact) and artifact.visible and player.global_position.distance_to(artifact.global_position) < 2.2:
