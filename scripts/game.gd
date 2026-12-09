@@ -98,7 +98,37 @@ func _build_world() -> void:
 	_build_extraction_point()
 	_build_trader()
 	_build_world_details()
+	_build_forest_zone()
 	_build_bolt_caches()
+
+
+func _build_forest_zone() -> void:
+	# Дополнительная лесная зона к востоку от главной дороги.
+	_make_box("ForestTrail", Vector3(43, -0.01, 0), Vector3(3.2, 0.06, 112), Color(0.19, 0.20, 0.16))
+	for i in range(30):
+		var row := float(i / 2)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := 43.0 + side * (5.0 + float((i * 7) % 5) * 2.0)
+		var z := -52.0 + row * 7.0
+		_make_tree(Vector3(x, 0, z), 0.85 + float(i % 4) * 0.12)
+	# Небольшой заброшенный пост у лесной тропы.
+	_make_box("ForestOutpostFloor", Vector3(57, 0.12, -18), Vector3(9, 0.24, 8), Color(0.25, 0.25, 0.21))
+	_make_box("ForestOutpostWallA", Vector3(57, 1.6, -22), Vector3(9, 3, 0.25), Color(0.29, 0.28, 0.23))
+	_make_box("ForestOutpostWallB", Vector3(61.4, 1.6, -18), Vector3(0.25, 3, 8), Color(0.29, 0.28, 0.23))
+	_make_box("ForestOutpostWallC", Vector3(52.6, 1.6, -18), Vector3(0.25, 3, 8), Color(0.29, 0.28, 0.23))
+	_make_box("ForestOutpostRoof", Vector3(57, 3.15, -18), Vector3(9, 0.25, 8), Color(0.18, 0.20, 0.17))
+	_make_box("ForestOutpostCrate", Vector3(56, 0.65, -17), Vector3(1.1, 1.1, 1.1), Color(0.36, 0.27, 0.15))
+	# Камни вдоль тропы как ориентиры.
+	for rock_pos in [Vector3(35, 0.45, -34), Vector3(54, 0.55, 8), Vector3(36, 0.4, 39), Vector3(63, 0.5, 48)]:
+		var rock := MeshInstance3D.new()
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radius = 0.8
+		rock_mesh.height = 1.0
+		rock.mesh = rock_mesh
+		rock.position = rock_pos
+		rock.scale = Vector3(1.4, 0.75, 1.1)
+		rock.material_override = _material(Color(0.27, 0.29, 0.26))
+		add_child(rock)
 
 func _build_world_details() -> void:
 	_make_box("AbandonedTruckBody", Vector3(-8, 0.8, -48), Vector3(4.8, 1.5, 2.2), Color(0.24, 0.27, 0.22))
