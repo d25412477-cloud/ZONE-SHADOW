@@ -69,6 +69,23 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/ZONE-SURVIVAL.apk
 
+      - name: Align and sign APK for Android 10 compatibility
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
+          "$BUILD_TOOLS/zipalign" -f -v 4 build/ZONE-SURVIVAL.apk build/ZONE-SURVIVAL-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out build/ZONE-SURVIVAL-signed.apk \
+            build/ZONE-SURVIVAL-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/ZONE-SURVIVAL-signed.apk
+          mv build/ZONE-SURVIVAL-signed.apk build/ZONE-SURVIVAL.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
