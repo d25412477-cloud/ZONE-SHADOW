@@ -17,11 +17,16 @@ var mobile_jump := false
 var pda_panel: PanelContainer
 var inventory_panel: PanelContainer
 var pause_panel: PanelContainer
+var menu_panel: PanelContainer
+var settings_panel: PanelContainer
+var hud_layer: CanvasLayer
+const SAVE_PATH := "user://zone_shadow_save.cfg"
 
 func _ready() -> void:
 	_build_world()
 	_build_player()
 	_build_hud()
+	_show_main_menu()
 
 func _build_world() -> void:
 	var world_env := WorldEnvironment.new()
@@ -145,6 +150,7 @@ func _build_player() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "HUD"
+	hud_layer = layer
 	add_child(layer)
 
 	hud = Label.new()
@@ -206,6 +212,123 @@ func _build_hud() -> void:
 	pda_panel.visible = false
 	inventory_panel.visible = false
 	pause_panel.visible = false
+	settings_panel = _make_info_panel(layer, "НАСТРОЙКИ", "УПРАВЛЕНИЕ: сенсорное\nГРАФИКА: совместимый режим\nКАМЕРА: от первого лица\n\nНастройки графики можно будет расширить позже.")
+	settings_panel.visible = false
+	var pause_column := pause_panel.get_child(0) as VBoxContainer
+	var save_button := Button.new()
+	save_button.text = "СОХРАНИТЬ ИГРУ"
+	save_button.pressed.connect(_save_game)
+	pause_column.add_child(save_button)
+	var menu_button := Button.new()
+	menu_button.text = "В ГЛАВНОЕ МЕНЮ"
+	menu_button.pressed.connect(_return_to_menu)
+	pause_column.add_child(menu_button)
+	_build_main_menu(layer)
+
+func _build_main_menu(layer: CanvasLayer) -> void:
+	menu_panel = PanelContainer.new()
+	menu_panel.anchor_left = 0.5
+	menu_panel.anchor_top = 0.5
+	menu_panel.anchor_right = 0.5
+	menu_panel.anchor_bottom = 0.5
+	menu_panel.offset_left = -190
+	menu_panel.offset_top = -205
+	menu_panel.offset_right = 190
+	menu_panel.offset_bottom = 205
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.025, 0.035, 0.03, 0.97)
+	style.border_color = Color(0.72, 0.55, 0.22)
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(7)
+	menu_panel.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 13)
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "ZONE: SHADOW"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(0.91, 0.69, 0.25))
+	column.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "ТЕРРИТОРИЯ НЕ ЖДЁТ\nANDROID • ARMv7 • v0.1"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 13)
+	subtitle.add_theme_color_override("font_color", Color(0.72, 0.76, 0.68))
+	column.add_child(subtitle)
+	_add_menu_button(column, "НОВАЯ ИГРА", _start_new_game)
+	var continue_button := _add_menu_button(column, "ПРОДОЛЖИТЬ", _continue_game)
+	continue_button.disabled = not FileAccess.file_exists(SAVE_PATH)
+	_add_menu_button(column, "НАСТРОЙКИ", _open_settings)
+	_add_menu_button(column, "ВЫХОД", _exit_game)
+	layer.add_child(menu_panel)
+
+func _add_menu_button(parent: VBoxContainer, caption: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(0, 48)
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", Color(0.93, 0.88, 0.73))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.10, 0.12, 0.09, 0.95)
+	normal.border_color = Color(0.52, 0.43, 0.22)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(4)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", normal)
+	button.add_theme_stylebox_override("pressed", normal)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
+
+func _show_main_menu() -> void:
+	menu_panel.visible = true
+	pause_panel.visible = false
+	pda_panel.visible = false
+	inventory_panel.visible = false
+	settings_panel.visible = false
+	move_vector = Vector2.ZERO
+
+func _start_new_game() -> void:
+	player.position = Vector3(0, 1.2, 12)
+	player.velocity = Vector3.ZERO
+	yaw = 0.0
+	pitch = 0.0
+	player.rotation = Vector3.ZERO
+	camera.rotation = Vector3.ZERO
+	menu_panel.visible = false
+
+func _continue_game() -> void:
+	var save := ConfigFile.new()
+	if save.load(SAVE_PATH) != OK:
+		return
+	player.position = save.get_value("player", "position", Vector3(0, 1.2, 12))
+	yaw = save.get_value("player", "yaw", 0.0)
+	pitch = save.get_value("player", "pitch", 0.0)
+	player.rotation.y = yaw
+	camera.rotation.x = pitch
+	player.velocity = Vector3.ZERO
+	menu_panel.visible = false
+
+func _save_game() -> void:
+	var save := ConfigFile.new()
+	save.set_value("player", "position", player.position)
+	save.set_value("player", "yaw", yaw)
+	save.set_value("player", "pitch", pitch)
+	if save.save(SAVE_PATH) == OK:
+		hint.text = "ИГРА СОХРАНЕНА"
+		pause_panel.visible = false
+
+func _return_to_menu() -> void:
+	_save_game()
+	_show_main_menu()
+
+func _open_settings() -> void:
+	menu_panel.visible = false
+	settings_panel.visible = true
+
+func _exit_game() -> void:
+	get_tree().quit()
 
 func _make_hud_button(layer: CanvasLayer, caption: String, ax: float, ay: float, left: float, top: float, right: float, bottom: float, callback: Callable) -> void:
 	var button := Button.new()
@@ -287,7 +410,7 @@ func _toggle_pause() -> void:
 	inventory_panel.visible = false
 
 func _physics_process(delta: float) -> void:
-	if player == null or (pause_panel != null and pause_panel.visible):
+	if player == null or (pause_panel != null and pause_panel.visible) or (menu_panel != null and menu_panel.visible) or (settings_panel != null and settings_panel.visible):
 		return
 	var input_vec := move_vector
 	if not OS.has_feature("mobile"):
@@ -307,6 +430,10 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu_panel != null and menu_panel.visible:
+		return
+	if settings_panel != null and settings_panel.visible:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if event.position.x < get_viewport().size.x * 0.42 and move_touch == -1:
