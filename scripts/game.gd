@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SPEED := 5.0
+const SPRINT_SPEED := 7.2
 const LOOK_SENSITIVITY := 0.004
 var player: CharacterBody3D
 var camera: Camera3D
@@ -27,6 +28,12 @@ var inventory_text: Label
 var extraction_node: Node3D
 var mission_complete := false
 var quest_label: Label
+var status_label: Label
+var health := 100.0
+var stamina := 100.0
+var medkits := 1
+var sprint_enabled := false
+var hazard_tick := 0.0
 const SAVE_PATH := "user://zone_shadow_save.cfg"
 
 func _ready() -> void:
@@ -225,6 +232,13 @@ func _build_hud() -> void:
 	quest_label.add_theme_font_size_override("font_size", 16)
 	quest_label.add_theme_color_override("font_color", Color(0.86, 0.88, 0.75))
 	layer.add_child(quest_label)
+
+	status_label = Label.new()
+	status_label.position = Vector2(22, 43)
+	status_label.add_theme_font_size_override("font_size", 15)
+	status_label.add_theme_color_override("font_color", Color(0.82, 0.88, 0.78))
+	layer.add_child(status_label)
+	_update_status_ui()
 	_update_quest_ui()
 
 	var crosshair := Label.new()
@@ -258,6 +272,8 @@ func _build_hud() -> void:
 	_make_hud_button(layer, "ПДА", 1.0, 1.0, -225, -185, -155, -145, _toggle_pda)
 	_make_hud_button(layer, "РЮКЗАК", 1.0, 1.0, -145, -185, -25, -145, _toggle_inventory)
 	_make_hud_button(layer, "Ⅱ", 1.0, 0.0, -66, 18, -18, 66, _toggle_pause)
+	_make_hud_button(layer, "БЕГ", 1.0, 1.0, -250, -255, -150, -215, _toggle_sprint)
+	_make_hud_button(layer, "АПТЕЧКА", 1.0, 1.0, -145, -255, -25, -215, _use_medkit)
 
 	pda_panel = _make_info_panel(layer, "КПК  /  КАРТА ЗОНЫ", "СВАЛКА\n\nТекущее положение: окраина деревни\n\nЗадание: найти следы сталкеров.\nОпасность: неизвестна.")
 	inventory_panel = _make_info_panel(layer, "РЮКЗАК", "СНАРЯЖЕНИЕ\n\nПистолет: нет\nПатроны: 0\nАптечки: 1\nБолты: 5\n\nВес: 4.2 / 30 кг")
@@ -351,12 +367,17 @@ func _show_main_menu() -> void:
 func _start_new_game() -> void:
 	player.position = Vector3(0, 1.2, 12)
 	artifact_count = 0
+	health = 100.0
+	stamina = 100.0
+	medkits = 1
+	sprint_enabled = false
 	mission_complete = false
 	extraction_node.visible = false
 	for artifact in artifact_nodes:
 		artifact.visible = true
 	_update_inventory()
 	_update_quest_ui()
+	_update_status_ui()
 	player.velocity = Vector3.ZERO
 	yaw = 0.0
 	pitch = 0.0
@@ -375,9 +396,13 @@ func _continue_game() -> void:
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
 	mission_complete = save.get_value("player", "mission_complete", false)
+	health = save.get_value("player", "health", 100.0)
+	stamina = save.get_value("player", "stamina", 100.0)
+	medkits = save.get_value("player", "medkits", 1)
 	extraction_node.visible = artifact_count >= 3 and not mission_complete
 	_update_inventory()
 	_update_quest_ui()
+	_update_status_ui()
 	player.rotation.y = yaw
 	camera.rotation.x = pitch
 	player.velocity = Vector3.ZERO
@@ -390,6 +415,9 @@ func _save_game() -> void:
 	save.set_value("player", "pitch", pitch)
 	save.set_value("player", "artifacts", artifact_count)
 	save.set_value("player", "mission_complete", mission_complete)
+	save.set_value("player", "health", health)
+	save.set_value("player", "stamina", stamina)
+	save.set_value("player", "medkits", medkits)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	if save.save(SAVE_PATH) == OK:
@@ -475,6 +503,23 @@ func _make_info_panel(layer: CanvasLayer, heading: String, body: String) -> Pane
 func _on_jump_pressed() -> void:
 	mobile_jump = true
 
+func _toggle_sprint() -> void:
+	sprint_enabled = not sprint_enabled
+	hint.text = "БЕГ ВКЛЮЧЁН" if sprint_enabled else "ОБЫЧНЫЙ ШАГ"
+
+func _use_medkit() -> void:
+	if medkits <= 0:
+		hint.text = "АПТЕЧЕК НЕТ"
+		return
+	if health >= 100.0:
+		hint.text = "ЗДОРОВЬЕ В ПОРЯДКЕ"
+		return
+	medkits -= 1
+	health = min(100.0, health + 40.0)
+	_update_inventory()
+	_update_status_ui()
+	hint.text = "АПТЕЧКА ИСПОЛЬЗОВАНА"
+
 func _interact() -> void:
 	if artifact_count >= 3 and not mission_complete and player.global_position.distance_to(extraction_node.global_position) < 4.5:
 		mission_complete = true
@@ -547,9 +592,15 @@ func _physics_process(delta: float) -> void:
 	if not OS.has_feature("mobile"):
 		input_vec = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (player.transform.basis * Vector3(input_vec.x, 0, input_vec.y)).normalized()
+	var sprinting := sprint_enabled and stamina > 1.0 and direction.length() > 0.1
+	var current_speed := SPRINT_SPEED if sprinting else PLAYER_SPEED
+	if sprinting:
+		stamina = max(0.0, stamina - 24.0 * delta)
+	else:
+		stamina = min(100.0, stamina + 15.0 * delta)
 	if direction:
-		player.velocity.x = direction.x * PLAYER_SPEED
-		player.velocity.z = direction.z * PLAYER_SPEED
+		player.velocity.x = direction.x * current_speed
+		player.velocity.z = direction.z * current_speed
 	else:
 		player.velocity.x = move_toward(player.velocity.x, 0, PLAYER_SPEED)
 		player.velocity.z = move_toward(player.velocity.z, 0, PLAYER_SPEED)
@@ -559,6 +610,26 @@ func _physics_process(delta: float) -> void:
 		player.velocity.y = 4.5
 	mobile_jump = false
 	player.move_and_slide()
+	var in_hazard := false
+	for artifact in artifact_nodes:
+		if is_instance_valid(artifact) and artifact.visible and player.global_position.distance_to(artifact.global_position) < 2.2:
+			in_hazard = true
+			break
+	if in_hazard:
+		health = max(0.0, health - 8.0 * delta)
+		hazard_tick += delta
+		if hazard_tick >= 1.5:
+			hint.text = "ОПАСНАЯ ЗОНА! ОТОЙДИТЕ ОТ АНОМАЛИИ"
+			hazard_tick = 0.0
+	else:
+		hazard_tick = 0.0
+	health = max(0.0, health)
+	if health <= 0.0:
+		health = 50.0
+		player.position = Vector3(0, 1.2, 12)
+		player.velocity = Vector3.ZERO
+		hint.text = "ВЫ ПОТЕРЯЛИ СОЗНАНИЕ. ВАС ДОСТАВИЛИ К БАЗЕ."
+	_update_status_ui()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if menu_panel != null and menu_panel.visible:
