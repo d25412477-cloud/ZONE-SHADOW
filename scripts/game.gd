@@ -21,6 +21,9 @@ var menu_panel: PanelContainer
 var settings_panel: PanelContainer
 var continue_menu_button: Button
 var hud_layer: CanvasLayer
+var artifact_nodes: Array[Node3D] = []
+var artifact_count := 0
+var inventory_text: Label
 const SAVE_PATH := "user://zone_shadow_save.cfg"
 
 func _ready() -> void:
@@ -68,6 +71,7 @@ func _build_world() -> void:
 	_make_house(Vector3(23, 0, 43), Vector3(11, 5, 9))
 	_make_anomaly(Vector3(5, 0.1, -23))
 	_make_anomaly(Vector3(-7, 0.1, 34))
+	_make_anomaly(Vector3(2, 0.1, 9))
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -131,6 +135,7 @@ func _make_anomaly(pos: Vector3) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	orb.material_override = mat
 	add_child(orb)
+	artifact_nodes.append(orb)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -203,6 +208,7 @@ func _build_hud() -> void:
 	layer.add_child(joystick)
 
 	_make_hud_button(layer, "ПРЫЖОК", 1.0, 1.0, -145, -105, -25, -65, _on_jump_pressed)
+	_make_hud_button(layer, "ОБЫСКАТЬ", 1.0, 1.0, -250, -105, -150, -65, _interact)
 	_make_hud_button(layer, "ПДА", 1.0, 1.0, -225, -185, -155, -145, _toggle_pda)
 	_make_hud_button(layer, "РЮКЗАК", 1.0, 1.0, -145, -185, -25, -145, _toggle_inventory)
 	_make_hud_button(layer, "Ⅱ", 1.0, 0.0, -66, 18, -18, 66, _toggle_pause)
@@ -311,6 +317,8 @@ func _continue_game() -> void:
 	player.position = save.get_value("player", "position", Vector3(0, 1.2, 12))
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
+	artifact_count = save.get_value("player", "artifacts", 0)
+	_update_inventory()
 	player.rotation.y = yaw
 	camera.rotation.x = pitch
 	player.velocity = Vector3.ZERO
@@ -321,6 +329,7 @@ func _save_game() -> void:
 	save.set_value("player", "position", player.position)
 	save.set_value("player", "yaw", yaw)
 	save.set_value("player", "pitch", pitch)
+	save.set_value("player", "artifacts", artifact_count)
 	if save.save(SAVE_PATH) == OK:
 		if continue_menu_button != null:
 			continue_menu_button.disabled = false
@@ -392,6 +401,8 @@ func _make_info_panel(layer: CanvasLayer, heading: String, body: String) -> Pane
 	text_label.add_theme_font_size_override("font_size", 17)
 	text_label.add_theme_color_override("font_color", Color(0.84, 0.85, 0.77))
 	column.add_child(text_label)
+	if heading == "РЮКЗАК":
+		inventory_text = text_label
 	var close := Button.new()
 	close.text = "ЗАКРЫТЬ / ПРОДОЛЖИТЬ"
 	close.pressed.connect(func(): panel.visible = false)
@@ -401,6 +412,27 @@ func _make_info_panel(layer: CanvasLayer, heading: String, body: String) -> Pane
 
 func _on_jump_pressed() -> void:
 	mobile_jump = true
+
+func _interact() -> void:
+	var nearest: Node3D = null
+	var nearest_distance := 3.5
+	for artifact in artifact_nodes:
+		if is_instance_valid(artifact) and artifact.visible:
+			var distance := player.global_position.distance_to(artifact.global_position)
+			if distance < nearest_distance:
+				nearest = artifact
+				nearest_distance = distance
+	if nearest != null:
+		nearest.visible = false
+		artifact_count += 1
+		_update_inventory()
+		hint.text = "НАЙДЕН АРТЕФАКТ! Найдено: %d" % artifact_count
+	else:
+		hint.text = "РЯДОМ НЕТ ПРЕДМЕТОВ ДЛЯ ОБЫСКА"
+
+func _update_inventory() -> void:
+	if inventory_text != null:
+		inventory_text.text = "СНАРЯЖЕНИЕ\\n\\nАртефакты: %d\\nПистолет: нет\\nПатроны: 0\\nАптечки: 1\\nБолты: 5\\n\\nВес: 4.2 / 30 кг" % artifact_count
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
