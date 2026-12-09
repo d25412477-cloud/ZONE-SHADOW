@@ -37,6 +37,7 @@ var extraction_node: Node3D
 var mission_complete := false
 var quest_label: Label
 var status_label: Label
+var detector_label: Label
 var health := 100.0
 var stamina := 100.0
 var medkits := 1
@@ -455,7 +456,15 @@ func _build_hud() -> void:
 	status_label.add_theme_font_size_override("font_size", 15)
 	status_label.add_theme_color_override("font_color", Color(0.82, 0.88, 0.78))
 	layer.add_child(status_label)
+
+	detector_label = Label.new()
+	detector_label.position = Vector2(22, 65)
+	detector_label.add_theme_font_size_override("font_size", 15)
+	detector_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.72))
+	detector_label.text = "ДЕТЕКТОР: ВЫКЛЮЧЕН"
+	layer.add_child(detector_label)
 	_update_status_ui()
+	_update_detector_ui()
 	_update_quest_ui()
 
 	var crosshair := Label.new()
@@ -491,6 +500,7 @@ func _build_hud() -> void:
 	_make_hud_button(layer, "Ⅱ", 1.0, 0.0, -66, 18, -18, 66, _toggle_pause)
 	_make_hud_button(layer, "БЕГ", 1.0, 1.0, -250, -255, -150, -215, _toggle_sprint)
 	_make_hud_button(layer, "АПТЕЧКА", 1.0, 1.0, -145, -255, -25, -215, _use_medkit)
+	_make_hud_button(layer, "ДЕТЕКТОР", 0.0, 1.0, 22, -105, 122, -65, _toggle_detector)
 	_make_hud_button(layer, "ФОНАРЬ", 1.0, 1.0, -250, -315, -150, -275, _toggle_flashlight)
 	_make_hud_button(layer, "ДЕТЕКТОР", 1.0, 1.0, -145, -315, -25, -275, _toggle_detector)
 
@@ -782,6 +792,32 @@ func _buy_medkit() -> void:
 func _toggle_detector() -> void:
 	detector_enabled = not detector_enabled
 	hint.text = "ДЕТЕКТОР ВКЛЮЧЁН" if detector_enabled else "ДЕТЕКТОР ВЫКЛЮЧЕН"
+	_update_detector_ui()
+
+func _update_detector_ui() -> void:
+	if detector_label == null:
+		return
+	if not detector_enabled:
+		detector_label.text = "ДЕТЕКТОР: ВЫКЛЮЧЕН"
+		detector_label.add_theme_color_override("font_color", Color(0.55, 0.62, 0.56))
+		return
+	var nearest_distance := 999.0
+	for anomaly in artifact_nodes:
+		if is_instance_valid(anomaly) and anomaly.visible:
+			nearest_distance = min(nearest_distance, player.global_position.distance_to(anomaly.global_position))
+	if nearest_distance < 999.0:
+		if nearest_distance < 4.0:
+			detector_label.text = "ДЕТЕКТОР: СИЛЬНЫЙ СИГНАЛ — %.1f м" % nearest_distance
+			detector_label.add_theme_color_override("font_color", Color(1.0, 0.38, 0.25))
+		elif nearest_distance < 12.0:
+			detector_label.text = "ДЕТЕКТОР: СИГНАЛ — %.1f м" % nearest_distance
+			detector_label.add_theme_color_override("font_color", Color(0.95, 0.75, 0.32))
+		else:
+			detector_label.text = "ДЕТЕКТОР: слабый сигнал — %.0f м" % nearest_distance
+			detector_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.72))
+	else:
+		detector_label.text = "ДЕТЕКТОР: сигналов нет"
+		detector_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.72))
 
 func _toggle_flashlight() -> void:
 	flashlight.visible = not flashlight.visible
@@ -1004,6 +1040,7 @@ func _physics_process(delta: float) -> void:
 		player.velocity.y = 4.5
 	mobile_jump = false
 	player.move_and_slide()
+	_update_detector_ui()
 	var in_hazard := false
 	for artifact in artifact_nodes:
 		if is_instance_valid(artifact) and artifact.visible and player.global_position.distance_to(artifact.global_position) < 2.2:
