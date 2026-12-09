@@ -32,6 +32,10 @@ var status_label: Label
 var health := 100.0
 var stamina := 100.0
 var medkits := 1
+var bolts := 10
+var trader_node: Node3D
+var trader_panel: PanelContainer
+var trader_text: Label
 var sprint_enabled := false
 var hazard_tick := 0.0
 const SAVE_PATH := "user://zone_shadow_save.cfg"
@@ -83,6 +87,35 @@ func _build_world() -> void:
 	_make_anomaly(Vector3(-7, 0.1, 34))
 	_make_anomaly(Vector3(2, 0.1, 9))
 	_build_extraction_point()
+	_build_trader()
+
+func _build_trader() -> void:
+	trader_node = Node3D.new()
+	trader_node.name = "Trader"
+	trader_node.position = Vector3(4, 0, 4)
+	var body := MeshInstance3D.new()
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.48
+	torso.height = 1.45
+	body.mesh = torso
+	body.position.y = 1.05
+	body.material_override = _material(Color(0.20, 0.25, 0.19))
+	trader_node.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.3
+	head.mesh = head_mesh
+	head.position.y = 2.0
+	head.material_override = _material(Color(0.55, 0.43, 0.32))
+	trader_node.add_child(head)
+	var pack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.65, 0.8, 0.28)
+	pack.mesh = pack_mesh
+	pack.position = Vector3(0, 1.1, -0.42)
+	pack.material_override = _material(Color(0.32, 0.25, 0.13))
+	trader_node.add_child(pack)
+	add_child(trader_node)
 
 func _build_extraction_point() -> void:
 	extraction_node = Node3D.new()
@@ -283,6 +316,14 @@ func _build_hud() -> void:
 	pause_panel.visible = false
 	settings_panel = _make_info_panel(layer, "НАСТРОЙКИ", "УПРАВЛЕНИЕ: сенсорное\nГРАФИКА: совместимый режим\nКАМЕРА: от первого лица\n\nНастройки графики можно будет расширить позже.")
 	settings_panel.visible = false
+	trader_panel = _make_info_panel(layer, "ТОРГОВЕЦ", "СТАЛКЕР: Есть что обменять?\\n\\nТорговец: Аптечка стоит 5 болтов.")
+	trader_panel.visible = false
+	var trader_column := trader_panel.get_child(0) as VBoxContainer
+	trader_text = trader_column.get_child(1) as Label
+	var buy_medkit := Button.new()
+	buy_medkit.text = "КУПИТЬ АПТЕЧКУ — 5 БОЛТОВ"
+	buy_medkit.pressed.connect(_buy_medkit)
+	trader_column.add_child(buy_medkit)
 	var settings_column := settings_panel.get_child(0) as VBoxContainer
 	var settings_back := Button.new()
 	settings_back.text = "НАЗАД В МЕНЮ"
@@ -362,6 +403,8 @@ func _show_main_menu() -> void:
 	pda_panel.visible = false
 	inventory_panel.visible = false
 	settings_panel.visible = false
+	if trader_panel != null:
+		trader_panel.visible = false
 	move_vector = Vector2.ZERO
 
 func _start_new_game() -> void:
@@ -370,6 +413,7 @@ func _start_new_game() -> void:
 	health = 100.0
 	stamina = 100.0
 	medkits = 1
+	bolts = 10
 	sprint_enabled = false
 	mission_complete = false
 	extraction_node.visible = false
@@ -399,6 +443,7 @@ func _continue_game() -> void:
 	health = save.get_value("player", "health", 100.0)
 	stamina = save.get_value("player", "stamina", 100.0)
 	medkits = save.get_value("player", "medkits", 1)
+	bolts = save.get_value("player", "bolts", 10)
 	extraction_node.visible = artifact_count >= 3 and not mission_complete
 	_update_inventory()
 	_update_quest_ui()
@@ -418,6 +463,7 @@ func _save_game() -> void:
 	save.set_value("player", "health", health)
 	save.set_value("player", "stamina", stamina)
 	save.set_value("player", "medkits", medkits)
+	save.set_value("player", "bolts", bolts)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	if save.save(SAVE_PATH) == OK:
@@ -507,6 +553,15 @@ func _toggle_sprint() -> void:
 	sprint_enabled = not sprint_enabled
 	hint.text = "БЕГ ВКЛЮЧЁН" if sprint_enabled else "ОБЫЧНЫЙ ШАГ"
 
+func _buy_medkit() -> void:
+	if bolts < 5:
+		trader_text.text = "ТОРГОВЕЦ: Не хватает болтов. Приходи, когда найдёшь."
+		return
+	bolts -= 5
+	medkits += 1
+	_update_inventory()
+	trader_text.text = "ТОРГОВЕЦ: Сделка состоялась. Береги себя.\\n\\nБолтов: %d\\nАптечек: %d" % [bolts, medkits]
+
 func _use_medkit() -> void:
 	if medkits <= 0:
 		hint.text = "АПТЕЧЕК НЕТ"
@@ -535,6 +590,13 @@ func _interact() -> void:
 			if distance < nearest_distance:
 				nearest = artifact
 				nearest_distance = distance
+	if player.global_position.distance_to(trader_node.global_position) < 3.8:
+		trader_panel.visible = true
+		pda_panel.visible = false
+		inventory_panel.visible = false
+		pause_panel.visible = false
+		trader_text.text = "ТОРГОВЕЦ: Аптечка — 5 болтов.\\n\\nУ тебя болтов: %d\\nАптечек: %d\\n\\nНе суйся в аномалии без подготовки." % [bolts, medkits]
+		return
 	if nearest != null:
 		nearest.visible = false
 		artifact_count += 1
@@ -586,7 +648,7 @@ func _toggle_pause() -> void:
 	inventory_panel.visible = false
 
 func _physics_process(delta: float) -> void:
-	if player == null or (pause_panel != null and pause_panel.visible) or (menu_panel != null and menu_panel.visible) or (settings_panel != null and settings_panel.visible):
+	if player == null or (pause_panel != null and pause_panel.visible) or (menu_panel != null and menu_panel.visible) or (settings_panel != null and settings_panel.visible) or (trader_panel != null and trader_panel.visible):
 		return
 	var input_vec := move_vector
 	if not OS.has_feature("mobile"):
@@ -635,6 +697,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if menu_panel != null and menu_panel.visible:
 		return
 	if settings_panel != null and settings_panel.visible:
+		return
+	if trader_panel != null and trader_panel.visible:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
