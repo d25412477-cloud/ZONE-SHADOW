@@ -236,6 +236,7 @@ func _build_hud() -> void:
 	menu_button.pressed.connect(_return_to_menu)
 	pause_column.add_child(menu_button)
 	_build_main_menu(layer)
+	_update_inventory()
 
 func _build_main_menu(layer: CanvasLayer) -> void:
 	menu_panel = PanelContainer.new()
@@ -303,6 +304,10 @@ func _show_main_menu() -> void:
 
 func _start_new_game() -> void:
 	player.position = Vector3(0, 1.2, 12)
+	artifact_count = 0
+	for artifact in artifact_nodes:
+		artifact.visible = true
+	_update_inventory()
 	player.velocity = Vector3.ZERO
 	yaw = 0.0
 	pitch = 0.0
@@ -315,6 +320,8 @@ func _continue_game() -> void:
 	if save.load(SAVE_PATH) != OK:
 		return
 	player.position = save.get_value("player", "position", Vector3(0, 1.2, 12))
+	for i in range(artifact_nodes.size()):
+		artifact_nodes[i].visible = not save.get_value("artifacts", "collected_" + str(i), false)
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
@@ -330,6 +337,8 @@ func _save_game() -> void:
 	save.set_value("player", "yaw", yaw)
 	save.set_value("player", "pitch", pitch)
 	save.set_value("player", "artifacts", artifact_count)
+	for i in range(artifact_nodes.size()):
+		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	if save.save(SAVE_PATH) == OK:
 		if continue_menu_button != null:
 			continue_menu_button.disabled = false
