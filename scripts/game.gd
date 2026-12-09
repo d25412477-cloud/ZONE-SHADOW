@@ -800,7 +800,7 @@ func _update_quest_ui() -> void:
 
 func _update_inventory() -> void:
 	if inventory_text != null:
-		inventory_text.text = "СНАРЯЖЕНИЕ\n\nАртефакты: %d\nПистолет: нет\nПатроны: 0\nАптечки: %d\nБолты: %d\n\nВес: 4.2 / 30 кг" % [artifact_count, medkits, bolts]
+		inventory_text.text = "СНАРЯЖЕНИЕ\n\nАртефакты: %d\nОружие: ПМ\nПатроны: %d\nАптечки: %d\nБолты: %d\n\nВес: 4.2 / 30 кг" % [artifact_count, ammo, medkits, bolts]
 
 func _toggle_pda() -> void:
 	pda_panel.visible = not pda_panel.visible
