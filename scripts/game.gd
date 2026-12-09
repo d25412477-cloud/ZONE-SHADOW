@@ -24,6 +24,9 @@ var hud_layer: CanvasLayer
 var artifact_nodes: Array[Node3D] = []
 var artifact_count := 0
 var inventory_text: Label
+var extraction_node: Node3D
+var mission_complete := false
+var quest_label: Label
 const SAVE_PATH := "user://zone_shadow_save.cfg"
 
 func _ready() -> void:
@@ -72,6 +75,36 @@ func _build_world() -> void:
 	_make_anomaly(Vector3(5, 0.1, -23))
 	_make_anomaly(Vector3(-7, 0.1, 34))
 	_make_anomaly(Vector3(2, 0.1, 9))
+	_build_extraction_point()
+
+func _build_extraction_point() -> void:
+	extraction_node = Node3D.new()
+	extraction_node.name = "ExtractionPoint"
+	extraction_node.position = Vector3(0, 0, -72)
+	var base := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 1.0
+	cylinder.bottom_radius = 1.4
+	cylinder.height = 0.25
+	base.mesh = cylinder
+	base.position.y = 0.15
+	base.material_override = _material(Color(0.28, 0.30, 0.23))
+	extraction_node.add_child(base)
+	var beacon := MeshInstance3D.new()
+	var beam := CylinderMesh.new()
+	beam.top_radius = 0.12
+	beam.bottom_radius = 0.12
+	beam.height = 5.0
+	beacon.mesh = beam
+	beacon.position.y = 2.7
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(0.25, 0.72, 0.92)
+	glow.emission_enabled = true
+	glow.emission = Color(0.12, 0.48, 0.9)
+	beacon.material_override = glow
+	extraction_node.add_child(beacon)
+	extraction_node.visible = false
+	add_child(extraction_node)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -178,8 +211,21 @@ func _build_hud() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color(0.88, 0.82, 0.63))
-	hint.text = "ЗАДАНИЕ: исследуйте заброшенную деревню"
+	hint.text = "ЗАДАНИЕ: найдите 3 артефакта"
 	layer.add_child(hint)
+
+	quest_label = Label.new()
+	quest_label.anchor_left = 1.0
+	quest_label.anchor_right = 1.0
+	quest_label.offset_left = -245
+	quest_label.offset_right = -18
+	quest_label.offset_top = 18
+	quest_label.offset_bottom = 82
+	quest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	quest_label.add_theme_font_size_override("font_size", 16)
+	quest_label.add_theme_color_override("font_color", Color(0.86, 0.88, 0.75))
+	layer.add_child(quest_label)
+	_update_quest_ui()
 
 	var crosshair := Label.new()
 	crosshair.anchor_left = 0.5
@@ -305,9 +351,12 @@ func _show_main_menu() -> void:
 func _start_new_game() -> void:
 	player.position = Vector3(0, 1.2, 12)
 	artifact_count = 0
+	mission_complete = false
+	extraction_node.visible = false
 	for artifact in artifact_nodes:
 		artifact.visible = true
 	_update_inventory()
+	_update_quest_ui()
 	player.velocity = Vector3.ZERO
 	yaw = 0.0
 	pitch = 0.0
@@ -325,7 +374,10 @@ func _continue_game() -> void:
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
+	mission_complete = save.get_value("player", "mission_complete", false)
+	extraction_node.visible = artifact_count >= 3 and not mission_complete
 	_update_inventory()
+	_update_quest_ui()
 	player.rotation.y = yaw
 	camera.rotation.x = pitch
 	player.velocity = Vector3.ZERO
@@ -337,6 +389,7 @@ func _save_game() -> void:
 	save.set_value("player", "yaw", yaw)
 	save.set_value("player", "pitch", pitch)
 	save.set_value("player", "artifacts", artifact_count)
+	save.set_value("player", "mission_complete", mission_complete)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
 	if save.save(SAVE_PATH) == OK:
@@ -423,6 +476,12 @@ func _on_jump_pressed() -> void:
 	mobile_jump = true
 
 func _interact() -> void:
+	if artifact_count >= 3 and not mission_complete and player.global_position.distance_to(extraction_node.global_position) < 4.5:
+		mission_complete = true
+		extraction_node.visible = false
+		_update_quest_ui()
+		hint.text = "ЗАДАНИЕ ВЫПОЛНЕНО! Вы добрались до точки эвакуации."
+		return
 	var nearest: Node3D = null
 	var nearest_distance := 3.5
 	for artifact in artifact_nodes:
@@ -435,9 +494,32 @@ func _interact() -> void:
 		nearest.visible = false
 		artifact_count += 1
 		_update_inventory()
-		hint.text = "НАЙДЕН АРТЕФАКТ! Найдено: %d" % artifact_count
+		if artifact_count >= 3:
+			extraction_node.visible = true
+			hint.text = "ВСЕ АРТЕФАКТЫ НАЙДЕНЫ! Идите к синему маяку на севере."
+		else:
+			hint.text = "НАЙДЕН АРТЕФАКТ! Найдено: %d / 3" % artifact_count
+		_update_quest_ui()
 	else:
 		hint.text = "РЯДОМ НЕТ ПРЕДМЕТОВ ДЛЯ ОБЫСКА"
+
+func _update_quest_ui() -> void:
+	if quest_label == null:
+		return
+	if mission_complete:
+		quest_label.text = "МИССИЯ ЗАВЕРШЕНА"
+	elif artifact_count >= 3:
+		quest_label.text = "ЦЕЛЬ: добраться до маяка"
+	else:
+		quest_label.text = "ЦЕЛЬ: найти артефакты\nНАЙДЕНО: %d / 3" % artifact_count
+	if pda_panel != null:
+		var pda_text := pda_panel.get_child(0).get_child(1) as Label
+		if mission_complete:
+			pda_text.text = "СВАЛКА\n\nМиссия выполнена. Вы добрались до точки эвакуации.\n\nСтатус: успешно."
+		elif artifact_count >= 3:
+			pda_text.text = "СВАЛКА\n\nВсе 3 артефакта найдены.\n\nСледующая цель: добраться до синего маяка на севере."
+		else:
+			pda_text.text = "СВАЛКА\n\nНайдено артефактов: %d / 3\n\nЗадание: исследовать деревню и найти артефакты." % artifact_count
 
 func _update_inventory() -> void:
 	if inventory_text != null:
