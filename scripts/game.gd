@@ -40,6 +40,9 @@ var status_label: Label
 var detector_label: Label
 var weather_label: Label
 var objective_label: Label
+var ambient_player: AudioStreamPlayer
+var footstep_player: AudioStreamPlayer
+var footstep_timer := 0.0
 var rain_particles: GPUParticles3D
 var weather_mode := 0
 var health := 100.0
@@ -415,6 +418,47 @@ func _build_player() -> void:
 	camera.add_child(flashlight)
 	add_child(player)
 	_build_weather_effects()
+	_build_audio_system()
+
+func _make_generated_wav(duration: float, looping: bool, footstep: bool) -> AudioStreamWAV:
+	var sample_rate := 11025
+	var sample_count := int(duration * float(sample_rate))
+	var samples := PackedByteArray()
+	samples.resize(sample_count)
+	for i in range(sample_count):
+		var t := float(i) / float(sample_rate)
+		var sample := 0.0
+		if footstep:
+			var envelope := exp(-t * 25.0)
+			sample = (sin(TAU * (72.0 - 28.0 * t) * t) * 0.65 + sin(TAU * 145.0 * t) * 0.18) * envelope
+		else:
+			var noise := sin(float(i) * 12.9898) * 0.45 + sin(float(i) * 0.071) * 0.25 + sin(float(i) * 0.017) * 0.30
+			var gust := 0.65 + 0.35 * sin(TAU * 0.22 * t)
+			sample = noise * gust * 0.16
+		samples[i] = clampi(int(128.0 + sample * 105.0), 0, 255)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_8_BITS
+	stream.mix_rate = sample_rate
+	stream.stereo = false
+	stream.data = samples
+	if looping:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = sample_count
+	return stream
+
+func _build_audio_system() -> void:
+	ambient_player = AudioStreamPlayer.new()
+	ambient_player.name = "ZoneWindAmbience"
+	ambient_player.stream = _make_generated_wav(4.0, true, false)
+	ambient_player.volume_db = -25.0
+	add_child(ambient_player)
+	ambient_player.play()
+	footstep_player = AudioStreamPlayer.new()
+	footstep_player.name = "PlayerFootsteps"
+	footstep_player.stream = _make_generated_wav(0.16, false, true)
+	footstep_player.volume_db = -13.0
+	player.add_child(footstep_player)
 
 func _build_weather_effects() -> void:
 	rain_particles = GPUParticles3D.new()
@@ -1148,6 +1192,14 @@ func _physics_process(delta: float) -> void:
 		player.velocity.y = 4.5
 	mobile_jump = false
 	player.move_and_slide()
+	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	if player.is_on_floor() and horizontal_speed > 0.8:
+		footstep_timer -= delta
+		if footstep_timer <= 0.0 and footstep_player != null and not footstep_player.playing:
+			footstep_player.play()
+			footstep_timer = 0.48 if sprinting else 0.62
+	else:
+		footstep_timer = 0.0
 	_update_detector_ui()
 	_update_objective_compass()
 	var in_hazard := false
