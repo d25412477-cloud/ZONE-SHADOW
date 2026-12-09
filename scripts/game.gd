@@ -19,6 +19,7 @@ var inventory_panel: PanelContainer
 var pause_panel: PanelContainer
 var menu_panel: PanelContainer
 var settings_panel: PanelContainer
+var continue_menu_button: Button
 var hud_layer: CanvasLayer
 const SAVE_PATH := "user://zone_shadow_save.cfg"
 
@@ -214,6 +215,11 @@ func _build_hud() -> void:
 	pause_panel.visible = false
 	settings_panel = _make_info_panel(layer, "НАСТРОЙКИ", "УПРАВЛЕНИЕ: сенсорное\nГРАФИКА: совместимый режим\nКАМЕРА: от первого лица\n\nНастройки графики можно будет расширить позже.")
 	settings_panel.visible = false
+	var settings_column := settings_panel.get_child(0) as VBoxContainer
+	var settings_back := Button.new()
+	settings_back.text = "НАЗАД В МЕНЮ"
+	settings_back.pressed.connect(_show_main_menu)
+	settings_column.add_child(settings_back)
 	var pause_column := pause_panel.get_child(0) as VBoxContainer
 	var save_button := Button.new()
 	save_button.text = "СОХРАНИТЬ ИГРУ"
@@ -257,8 +263,8 @@ func _build_main_menu(layer: CanvasLayer) -> void:
 	subtitle.add_theme_color_override("font_color", Color(0.72, 0.76, 0.68))
 	column.add_child(subtitle)
 	_add_menu_button(column, "НОВАЯ ИГРА", _start_new_game)
-	var continue_button := _add_menu_button(column, "ПРОДОЛЖИТЬ", _continue_game)
-	continue_button.disabled = not FileAccess.file_exists(SAVE_PATH)
+	continue_menu_button = _add_menu_button(column, "ПРОДОЛЖИТЬ", _continue_game)
+	continue_menu_button.disabled = not FileAccess.file_exists(SAVE_PATH)
 	_add_menu_button(column, "НАСТРОЙКИ", _open_settings)
 	_add_menu_button(column, "ВЫХОД", _exit_game)
 	layer.add_child(menu_panel)
@@ -316,6 +322,8 @@ func _save_game() -> void:
 	save.set_value("player", "yaw", yaw)
 	save.set_value("player", "pitch", pitch)
 	if save.save(SAVE_PATH) == OK:
+		if continue_menu_button != null:
+			continue_menu_button.disabled = false
 		hint.text = "ИГРА СОХРАНЕНА"
 		pause_panel.visible = false
 
