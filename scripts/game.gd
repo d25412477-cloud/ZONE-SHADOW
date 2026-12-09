@@ -23,6 +23,7 @@ var settings_panel: PanelContainer
 var continue_menu_button: Button
 var hud_layer: CanvasLayer
 var artifact_nodes: Array[Node3D] = []
+var bolt_caches: Array[Node3D] = []
 var artifact_count := 0
 var inventory_text: Label
 var extraction_node: Node3D
@@ -88,6 +89,53 @@ func _build_world() -> void:
 	_make_anomaly(Vector3(2, 0.1, 9))
 	_build_extraction_point()
 	_build_trader()
+	_build_world_details()
+	_build_bolt_caches()
+
+func _build_world_details() -> void:
+	_make_box("AbandonedTruckBody", Vector3(-8, 0.8, -48), Vector3(4.8, 1.5, 2.2), Color(0.24, 0.27, 0.22))
+	_make_box("TruckCabin", Vector3(-9.3, 1.65, -48), Vector3(1.9, 1.1, 2.0), Color(0.18, 0.22, 0.20))
+	for wheel_x in [-9.5, -6.5]:
+		for wheel_z in [-49.0, -47.0]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.48
+			wheel_mesh.bottom_radius = 0.48
+			wheel_mesh.height = 0.28
+			wheel.mesh = wheel_mesh
+			wheel.position = Vector3(wheel_x, 0.48, wheel_z)
+			wheel.rotation_degrees.z = 90
+			wheel.material_override = _material(Color(0.07, 0.07, 0.06))
+			add_child(wheel)
+	_make_box("CampTable", Vector3(6, 0.8, 8), Vector3(2.8, 0.15, 1.4), Color(0.28, 0.20, 0.12))
+	_make_box("CampCrateA", Vector3(7.6, 0.45, 7.5), Vector3(0.9, 0.9, 0.9), Color(0.34, 0.27, 0.16))
+	_make_box("CampCrateB", Vector3(4.5, 0.45, 8.5), Vector3(0.8, 0.9, 0.8), Color(0.29, 0.25, 0.17))
+	_make_box("RadioTowerBase", Vector3(28, 2.5, -12), Vector3(0.35, 5, 0.35), Color(0.25, 0.27, 0.24))
+	_make_box("RadioTowerCross", Vector3(28, 4.2, -12), Vector3(3.2, 0.18, 0.18), Color(0.25, 0.27, 0.24))
+
+func _build_bolt_caches() -> void:
+	_make_bolt_cache(Vector3(-13, 0.6, -18))
+	_make_bolt_cache(Vector3(19, 0.6, -34))
+	_make_bolt_cache(Vector3(-18, 0.6, 24))
+
+func _make_bolt_cache(pos: Vector3) -> void:
+	var cache := Node3D.new()
+	cache.position = pos
+	var crate := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.8, 0.7, 0.8)
+	crate.mesh = mesh
+	crate.material_override = _material(Color(0.42, 0.30, 0.15))
+	cache.add_child(crate)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.84, 0.12, 0.84)
+	stripe.mesh = stripe_mesh
+	stripe.position.y = 0.18
+	stripe.material_override = _material(Color(0.65, 0.52, 0.24))
+	cache.add_child(stripe)
+	add_child(cache)
+	bolt_caches.append(cache)
 
 func _build_trader() -> void:
 	trader_node = Node3D.new()
@@ -419,6 +467,8 @@ func _start_new_game() -> void:
 	extraction_node.visible = false
 	for artifact in artifact_nodes:
 		artifact.visible = true
+	for cache in bolt_caches:
+		cache.visible = true
 	_update_inventory()
 	_update_quest_ui()
 	_update_status_ui()
@@ -436,6 +486,8 @@ func _continue_game() -> void:
 	player.position = save.get_value("player", "position", Vector3(0, 1.2, 12))
 	for i in range(artifact_nodes.size()):
 		artifact_nodes[i].visible = not save.get_value("artifacts", "collected_" + str(i), false)
+	for i in range(bolt_caches.size()):
+		bolt_caches[i].visible = not save.get_value("caches", "collected_" + str(i), false)
 	yaw = save.get_value("player", "yaw", 0.0)
 	pitch = save.get_value("player", "pitch", 0.0)
 	artifact_count = save.get_value("player", "artifacts", 0)
@@ -466,6 +518,8 @@ func _save_game() -> void:
 	save.set_value("player", "bolts", bolts)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
+	for i in range(bolt_caches.size()):
+		save.set_value("caches", "collected_" + str(i), not bolt_caches[i].visible)
 	if save.save(SAVE_PATH) == OK:
 		if continue_menu_button != null:
 			continue_menu_button.disabled = false
@@ -582,6 +636,20 @@ func _interact() -> void:
 		_update_quest_ui()
 		hint.text = "ЗАДАНИЕ ВЫПОЛНЕНО! Вы добрались до точки эвакуации."
 		return
+	var nearest_cache: Node3D = null
+	var cache_distance := 3.0
+	for cache in bolt_caches:
+		if cache.visible:
+			var d := player.global_position.distance_to(cache.global_position)
+			if d < cache_distance:
+				nearest_cache = cache
+				cache_distance = d
+	if nearest_cache != null:
+		nearest_cache.visible = false
+		bolts += 5
+		_update_inventory()
+		hint.text = "В ЯЩИКЕ НАЙДЕНО 5 БОЛТОВ"
+		return
 	var nearest: Node3D = null
 	var nearest_distance := 3.5
 	for artifact in artifact_nodes:
@@ -600,12 +668,13 @@ func _interact() -> void:
 	if nearest != null:
 		nearest.visible = false
 		artifact_count += 1
+		bolts += 2
 		_update_inventory()
 		if artifact_count >= 3:
 			extraction_node.visible = true
 			hint.text = "ВСЕ АРТЕФАКТЫ НАЙДЕНЫ! Идите к синему маяку на севере."
 		else:
-			hint.text = "НАЙДЕН АРТЕФАКТ! Найдено: %d / 3" % artifact_count
+			hint.text = "НАЙДЕН АРТЕФАКТ! +2 болта. Найдено: %d / 3" % artifact_count
 		_update_quest_ui()
 	else:
 		hint.text = "РЯДОМ НЕТ ПРЕДМЕТОВ ДЛЯ ОБЫСКА"
