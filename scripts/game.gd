@@ -47,6 +47,10 @@ var guard_panel: PanelContainer
 var guard_text: Label
 var guard_quest_active := false
 var guard_quest_complete := false
+var scout_node: Node3D
+var scout_quest_active := false
+var scout_quest_complete := false
+var dialogue_scout := false
 var trader_panel: PanelContainer
 var trader_text: Label
 var sprint_enabled := false
@@ -103,6 +107,7 @@ func _build_world() -> void:
 	_build_extraction_point()
 	_build_trader()
 	_build_guard()
+	_build_forest_scout()
 	_build_world_details()
 	_build_forest_zone()
 	_build_bolt_caches()
@@ -250,6 +255,42 @@ func _build_guard() -> void:
 	helmet.material_override = _material(Color(0.16, 0.20, 0.17))
 	guard_node.add_child(helmet)
 	add_child(guard_node)
+
+func _build_forest_scout() -> void:
+	scout_node = Node3D.new()
+	scout_node.name = "ForestScout"
+	scout_node.position = Vector3(57, 0, -14)
+	var body := MeshInstance3D.new()
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.4
+	torso.height = 1.35
+	body.mesh = torso
+	body.position.y = 1.0
+	body.material_override = _material(Color(0.30, 0.24, 0.16))
+	scout_node.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.27
+	head.mesh = head_mesh
+	head.position.y = 1.9
+	head.material_override = _material(Color(0.48, 0.38, 0.29))
+	scout_node.add_child(head)
+	var hood := MeshInstance3D.new()
+	var hood_mesh := SphereMesh.new()
+	hood_mesh.radius = 0.32
+	hood_mesh.height = 0.42
+	hood.mesh = hood_mesh
+	hood.position.y = 2.04
+	hood.material_override = _material(Color(0.12, 0.15, 0.13))
+	scout_node.add_child(hood)
+	var backpack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.58, 0.72, 0.3)
+	backpack.mesh = pack_mesh
+	backpack.position = Vector3(0, 1.05, 0.38)
+	backpack.material_override = _material(Color(0.20, 0.18, 0.12))
+	scout_node.add_child(backpack)
+	add_child(scout_node)
 
 func _build_extraction_point() -> void:
 	extraction_node = Node3D.new()
@@ -469,7 +510,7 @@ func _build_hud() -> void:
 	guard_text = guard_column.get_child(1) as Label
 	var guard_quest_button := Button.new()
 	guard_quest_button.text = "ПОГОВОРИТЬ / СДАТЬ ПРИПАСЫ"
-	guard_quest_button.pressed.connect(_talk_to_guard)
+	guard_quest_button.pressed.connect(_talk_to_current_npc)
 	guard_column.add_child(guard_quest_button)
 	var trader_column := trader_panel.get_child(0) as VBoxContainer
 	trader_text = trader_column.get_child(1) as Label
@@ -607,6 +648,8 @@ func _continue_game() -> void:
 	bolts = save.get_value("player", "bolts", 10)
 	guard_quest_active = save.get_value("quests", "guard_active", false)
 	guard_quest_complete = save.get_value("quests", "guard_complete", false)
+	scout_quest_active = save.get_value("quests", "scout_active", false)
+	scout_quest_complete = save.get_value("quests", "scout_complete", false)
 	game_time_minutes = save.get_value("world", "time_minutes", 494.0)
 	_update_world_lighting()
 	extraction_node.visible = artifact_count >= 3 and not mission_complete
@@ -633,6 +676,8 @@ func _save_game() -> void:
 	save.set_value("player", "bolts", bolts)
 	save.set_value("quests", "guard_active", guard_quest_active)
 	save.set_value("quests", "guard_complete", guard_quest_complete)
+	save.set_value("quests", "scout_active", scout_quest_active)
+	save.set_value("quests", "scout_complete", scout_quest_complete)
 	save.set_value("world", "time_minutes", game_time_minutes)
 	for i in range(artifact_nodes.size()):
 		save.set_value("artifacts", "collected_" + str(i), not artifact_nodes[i].visible)
@@ -787,12 +832,22 @@ func _interact() -> void:
 			if distance < nearest_distance:
 				nearest = artifact
 				nearest_distance = distance
+	if player.global_position.distance_to(scout_node.global_position) < 3.8:
+		guard_panel.visible = true
+		trader_panel.visible = false
+		pda_panel.visible = false
+		inventory_panel.visible = false
+		pause_panel.visible = false
+		dialogue_scout = true
+		_update_scout_dialogue()
+		return
 	if player.global_position.distance_to(guard_node.global_position) < 3.8:
 		guard_panel.visible = true
 		trader_panel.visible = false
 		pda_panel.visible = false
 		inventory_panel.visible = false
 		pause_panel.visible = false
+		dialogue_scout = false
 		_update_guard_dialogue()
 		return
 	if player.global_position.distance_to(trader_node.global_position) < 3.8:
@@ -816,6 +871,12 @@ func _interact() -> void:
 	else:
 		hint.text = "РЯДОМ НЕТ ПРЕДМЕТОВ ДЛЯ ОБЫСКА"
 
+func _talk_to_current_npc() -> void:
+	if dialogue_scout:
+		_talk_to_scout()
+	else:
+		_talk_to_guard()
+
 func _talk_to_guard() -> void:
 	if guard_quest_complete:
 		guard_text.text = "Дежурный: Спасибо, сталкер. Теперь на посту есть запас. Береги себя."
@@ -835,6 +896,34 @@ func _talk_to_guard() -> void:
 			hint.text = "ПОБОЧНОЕ ЗАДАНИЕ ВЫПОЛНЕНО: получена аптечка"
 		else:
 			guard_text.text = "Дежурный: Нужно ещё %d болтов. Ищи ящики у дороги." % (10 - bolts)
+
+func _talk_to_scout() -> void:
+	if scout_quest_complete:
+		guard_text.text = "Разведчик: Спасибо за помощь. Теперь у меня есть запас медикаментов. Удачи на тропе."
+	elif not scout_quest_active:
+		scout_quest_active = true
+		guard_text.text = "Разведчик: На старом посту не хватает припасов. Принеси 15 болтов — обменяю их на две аптечки."
+		hint.text = "НОВОЕ ЗАДАНИЕ: принести разведчику 15 болтов"
+		_update_quest_ui()
+	elif bolts >= 15:
+		bolts -= 15
+		medkits += 2
+		scout_quest_active = false
+		scout_quest_complete = true
+		_update_inventory()
+		_update_quest_ui()
+		guard_text.text = "Разведчик: Отлично сработано. Забирай две аптечки и будь осторожен."
+		hint.text = "ЗАДАНИЕ РАЗВЕДЧИКА ВЫПОЛНЕНО: получено 2 аптечки"
+	else:
+		guard_text.text = "Разведчик: Нужно ещё %d болтов. Ищи ящики вдоль лесной тропы." % (15 - bolts)
+
+func _update_scout_dialogue() -> void:
+	if scout_quest_complete:
+		guard_text.text = "Разведчик: Спасибо за помощь, сталкер. Береги себя."
+	elif scout_quest_active:
+		guard_text.text = "Разведчик: Принеси 15 болтов. Сейчас у тебя: %d." % bolts
+	else:
+		guard_text.text = "Разведчик: В лесном посту нужны припасы. Принеси 15 болтов — отдам две аптечки."
 
 func _update_guard_dialogue() -> void:
 	if guard_quest_complete:
@@ -857,6 +946,10 @@ func _update_quest_ui() -> void:
 		quest_label.text += "\nПОБОЧНОЕ: выполнено"
 	elif guard_quest_active:
 		quest_label.text += "\nПОБОЧНОЕ: болты %d / 10" % min(bolts, 10)
+	if scout_quest_complete:
+		quest_label.text += "\nРАЗВЕДЧИК: выполнено"
+	elif scout_quest_active:
+		quest_label.text += "\nРАЗВЕДЧИК: болты %d / 15" % min(bolts, 15)
 	if pda_panel != null:
 		var pda_text := pda_panel.get_child(0).get_child(1) as Label
 		if mission_complete:
