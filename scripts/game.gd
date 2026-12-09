@@ -774,6 +774,9 @@ func _interact() -> void:
 		nearest_cache.visible = false
 		bolts += 5
 		_update_inventory()
+		_update_quest_ui()
+		if guard_panel.visible:
+			_update_guard_dialogue()
 		hint.text = "В ЯЩИКЕ НАЙДЕНО 5 БОЛТОВ"
 		return
 	var nearest: Node3D = null
