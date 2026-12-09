@@ -42,6 +42,11 @@ var stamina := 100.0
 var medkits := 1
 var bolts := 10
 var trader_node: Node3D
+var guard_node: Node3D
+var guard_panel: PanelContainer
+var guard_text: Label
+var guard_quest_active := false
+var guard_quest_complete := false
 var trader_panel: PanelContainer
 var trader_text: Label
 var sprint_enabled := false
@@ -97,6 +102,7 @@ func _build_world() -> void:
 	_make_anomaly(Vector3(2, 0.1, 9))
 	_build_extraction_point()
 	_build_trader()
+	_build_guard()
 	_build_world_details()
 	_build_forest_zone()
 	_build_bolt_caches()
@@ -214,6 +220,36 @@ func _build_trader() -> void:
 	pack.material_override = _material(Color(0.32, 0.25, 0.13))
 	trader_node.add_child(pack)
 	add_child(trader_node)
+
+
+func _build_guard() -> void:
+	guard_node = Node3D.new()
+	guard_node.name = "CampGuard"
+	guard_node.position = Vector3(-3.5, 0, 5.5)
+	var body := MeshInstance3D.new()
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.42
+	torso.height = 1.35
+	body.mesh = torso
+	body.position.y = 1.0
+	body.material_override = _material(Color(0.22, 0.28, 0.24))
+	guard_node.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.28
+	head.mesh = head_mesh
+	head.position.y = 1.9
+	head.material_override = _material(Color(0.48, 0.39, 0.30))
+	guard_node.add_child(head)
+	var helmet := MeshInstance3D.new()
+	var helmet_mesh := SphereMesh.new()
+	helmet_mesh.radius = 0.31
+	helmet_mesh.height = 0.22
+	helmet.mesh = helmet_mesh
+	helmet.position.y = 2.12
+	helmet.material_override = _material(Color(0.16, 0.20, 0.17))
+	guard_node.add_child(helmet)
+	add_child(guard_node)
 
 func _build_extraction_point() -> void:
 	extraction_node = Node3D.new()
@@ -427,6 +463,14 @@ func _build_hud() -> void:
 	settings_panel.visible = false
 	trader_panel = _make_info_panel(layer, "ТОРГОВЕЦ", "СТАЛКЕР: Есть что обменять?\\n\\nТорговец: Аптечка стоит 5 болтов.")
 	trader_panel.visible = false
+	guard_panel = _make_info_panel(layer, "СТАЛКЕР У КОСТРА", "Дежурный: На северной тропе остались припасы. Принеси 10 болтов — поделюсь аптечкой.")
+	guard_panel.visible = false
+	var guard_column := guard_panel.get_child(0) as VBoxContainer
+	guard_text = guard_column.get_child(1) as Label
+	var guard_quest_button := Button.new()
+	guard_quest_button.text = "ПОГОВОРИТЬ / СДАТЬ ПРИПАСЫ"
+	guard_quest_button.pressed.connect(_talk_to_guard)
+	guard_column.add_child(guard_quest_button)
 	var trader_column := trader_panel.get_child(0) as VBoxContainer
 	trader_text = trader_column.get_child(1) as Label
 	var buy_medkit := Button.new()
@@ -514,6 +558,8 @@ func _show_main_menu() -> void:
 	settings_panel.visible = false
 	if trader_panel != null:
 		trader_panel.visible = false
+	if guard_panel != null:
+		guard_panel.visible = false
 	move_vector = Vector2.ZERO
 
 func _start_new_game() -> void:
@@ -732,6 +778,14 @@ func _interact() -> void:
 			if distance < nearest_distance:
 				nearest = artifact
 				nearest_distance = distance
+	if player.global_position.distance_to(guard_node.global_position) < 3.8:
+		guard_panel.visible = true
+		trader_panel.visible = false
+		pda_panel.visible = false
+		inventory_panel.visible = false
+		pause_panel.visible = false
+		_update_guard_dialogue()
+		return
 	if player.global_position.distance_to(trader_node.global_position) < 3.8:
 		trader_panel.visible = true
 		pda_panel.visible = false
@@ -752,6 +806,33 @@ func _interact() -> void:
 		_update_quest_ui()
 	else:
 		hint.text = "РЯДОМ НЕТ ПРЕДМЕТОВ ДЛЯ ОБЫСКА"
+
+func _talk_to_guard() -> void:
+	if guard_quest_complete:
+		guard_text.text = "Дежурный: Спасибо, сталкер. Теперь на посту есть запас. Береги себя."
+	elif not guard_quest_active:
+		guard_quest_active = true
+		guard_text.text = "Дежурный: Договорились. Найди ящики вдоль дороги, собери 10 болтов и возвращайся."
+		hint.text = "НОВОЕ ЗАДАНИЕ: принести дежурному 10 болтов"
+	else:
+		if bolts >= 10:
+			bolts -= 10
+			medkits += 1
+			guard_quest_active = false
+			guard_quest_complete = true
+			_update_inventory()
+			guard_text.text = "Дежурный: Отличная работа. Вот аптечка — она тебе пригодится."
+			hint.text = "ПОБОЧНОЕ ЗАДАНИЕ ВЫПОЛНЕНО: получена аптечка"
+		else:
+			guard_text.text = "Дежурный: Нужно ещё %d болтов. Ищи ящики у дороги." % (10 - bolts)
+
+func _update_guard_dialogue() -> void:
+	if guard_quest_complete:
+		guard_text.text = "Дежурный: Спасибо за помощь. Удачи в Зоне."
+	elif guard_quest_active:
+		guard_text.text = "Дежурный: Принеси 10 болтов. Сейчас у тебя: %d." % bolts
+	else:
+		guard_text.text = "Дежурный: На северной тропе остались припасы. Принеси 10 болтов — поделюсь аптечкой."
 
 func _update_quest_ui() -> void:
 	if quest_label == null:
@@ -791,7 +872,7 @@ func _toggle_pause() -> void:
 	inventory_panel.visible = false
 
 func _physics_process(delta: float) -> void:
-	if player == null or (pause_panel != null and pause_panel.visible) or (menu_panel != null and menu_panel.visible) or (settings_panel != null and settings_panel.visible) or (trader_panel != null and trader_panel.visible):
+	if player == null or (pause_panel != null and pause_panel.visible) or (menu_panel != null and menu_panel.visible) or (settings_panel != null and settings_panel.visible) or (trader_panel != null and trader_panel.visible) or (guard_panel != null and guard_panel.visible):
 		return
 	_advance_world_time(delta)
 	var input_vec := move_vector
@@ -843,6 +924,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if settings_panel != null and settings_panel.visible:
 		return
 	if trader_panel != null and trader_panel.visible:
+		return
+	if guard_panel != null and guard_panel.visible:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
