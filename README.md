@@ -1,26 +1,30 @@
-# ZONE: SURVIVAL
+# SHADOW ZONE
 
-An original first-person 3D survival game for Android, built with Godot 4.
+An original first-person 3D survival game for Android, built with Godot 4.4.
 
-## Prototype 0.1
-- First-person player controller.
-- Touch controls: drag on the left side to move; drag on the right side to look around.
-- Procedurally-built abandoned settlement, road, forest, buildings and anomaly markers.
-- Foggy exclusion-zone atmosphere.
-- Godot Compatibility renderer for broad Android device support.
-- Android ARMv7 (32-bit) export target for older phones.
+## Current playable prototype
+- First-person 3D exploration with touch look controls.
+- Mobile movement, sprinting and on-screen interaction controls.
+- Abandoned settlement, forest trail, outpost, wrecked bus and watchtower.
+- Exclusion-zone atmosphere with fog, changing daylight and weather ambience.
+- Anomalies, collectible artifacts and a detector.
+- Inventory, supplies, health, stamina, hunger and thirst.
+- Trader, camp guard and forest scout with side quests.
+- Field weapon prototype, ammunition, reload and practice targets.
+- PDA, mission objective, extraction point and local save data.
+- Godot Compatibility renderer for Android device support.
 
 ## Build
-GitHub Actions builds an Android APK on every push to `main`, or manually from the Actions tab. The APK is uploaded as the `ZONE-SURVIVAL-APK` artifact.
+GitHub Actions builds an Android APK on pushes to `main` and can also be started manually from the Actions tab. The APK artifact is named `ZONE-SURVIVAL-APK`.
 
 ## Device target
-The initial target includes lower-memory Android devices such as the Redmi 9C (3 GB RAM). The project uses the Compatibility renderer and a reduced 3D viewport. Visual quality will be improved carefully while monitoring performance.
+The initial target includes lower-memory Android devices such as Redmi 9C (3 GB RAM). The project uses the Compatibility renderer. Keep testing on the actual phone; performance and compatibility can vary.
 
-## Roadmap
-1. Stable Android build and touch controls.
-2. Better environment models, lighting and atmosphere.
-3. Inventory, quests, NPCs and survival systems.
-4. More areas, sounds and save-game improvements.
+## Next development milestones
+1. Verify a clean Android APK build and test it on device.
+2. Replace placeholder geometry with original optimized 3D models and textures.
+3. Improve NPC behavior, combat feedback and sound design.
+4. Expand the map with additional distinct locations and missions.
 
-## Important
-This is an original survival game inspired by the atmosphere of exclusion-zone fiction. It does not include S.T.A.L.K.E.R. game files, maps, assets or other copyrighted material.
+## Original work
+The game takes inspiration from the broad survival-exploration genre and exclusion-zone atmosphere. It uses its own project code and does not include Call of Zone or S.T.A.L.K.E.R. game files, maps, models, sounds or other proprietary assets.
