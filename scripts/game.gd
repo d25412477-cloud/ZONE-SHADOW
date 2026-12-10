@@ -726,7 +726,7 @@ func _build_hud() -> void:
 	hud.position = Vector2(22, 16)
 	hud.add_theme_font_size_override("font_size", 20)
 	hud.add_theme_color_override("font_color", Color(0.88, 0.88, 0.75))
-	hud.text = "ZONE: SURVIVAL   |   ДЕНЬ 1   08:14"
+	hud.text = "SHADOW ZONE   |   ДЕНЬ 1   08:14"
 	layer.add_child(hud)
 
 	hint = Label.new()
@@ -907,7 +907,7 @@ func _build_main_menu(layer: CanvasLayer) -> void:
 	column.add_theme_constant_override("separation", 13)
 	menu_panel.add_child(column)
 	var title := Label.new()
-	title.text = "ZONE: SURVIVAL"
+	title.text = "SHADOW ZONE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color(0.91, 0.69, 0.25))
@@ -1664,7 +1664,7 @@ func _update_world_lighting() -> void:
 	var hour := int(game_time_minutes / 60.0)
 	var minute := int(fmod(game_time_minutes, 60.0))
 	if hud != null:
-		hud.text = "ZONE: SURVIVAL   |   ДЕНЬ 1   %02d:%02d" % [hour, minute]
+		hud.text = "SHADOW ZONE   |   ДЕНЬ 1   %02d:%02d" % [hour, minute]
 
 func _update_status_ui() -> void:
 	if status_label == null:
