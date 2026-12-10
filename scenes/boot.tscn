@@ -48,7 +48,7 @@ theme_override_constants/separation = 22
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.84, 0.72, 1)
 theme_override_font_sizes/font_size = 42
-text = "ZONE: SURVIVAL"
+text = "SHADOW ZONE"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center"]
