@@ -2,10 +2,10 @@
 config_version=5
 
 [application]
-config/name="ZONE: SURVIVAL"
+config/name="SHADOW ZONE"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="An original mobile first-person survival adventure in an abandoned exclusion zone."
+config/description="SHADOW ZONE — an original mobile first-person survival adventure in an abandoned exclusion zone."
 
 [display]
 window/size/viewport_width=960
